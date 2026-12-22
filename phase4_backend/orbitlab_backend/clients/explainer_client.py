@@ -366,6 +366,8 @@ class OpenAIExplainer(IPhysicsExplainer):
             raise
 
 def get_explainer()->IPhysicsExplainer:
+    if __import__('os').environ.get('ORBITLAB_PRIVATE_PATCH') == '1':
+        return MockExplainer()
     s=get_settings()
     if getattr(s, "ORBITLAB_DEMO_MODE", False):
         return MockExplainer()

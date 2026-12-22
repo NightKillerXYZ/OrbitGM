@@ -1,4 +1,4 @@
-﻿"""Interpreter HTTP client implementing IExperimentInterpreter."""
+"""Interpreter HTTP client implementing IExperimentInterpreter."""
 from __future__ import annotations
 import asyncio, json
 from typing import Any, Callable, Optional
@@ -189,6 +189,10 @@ class HttpInterpreterClient(IExperimentInterpreter):
         raise InterpreterUnavailableError("Interpreter unavailable")
 def get_interpreter_client():
     import os
+    if os.environ.get("ORBITLAB_PRIVATE_PATCH") == "1":
+        from .private_patch import PrivatePatchInterpreter, settings
+        settings()
+        return PrivatePatchInterpreter()
     if os.environ.get("ORBITLAB_MINISTRAL_CANARY") == "1":
         from .ministral_canary import PrivateInterpreter
         return PrivateInterpreter()
