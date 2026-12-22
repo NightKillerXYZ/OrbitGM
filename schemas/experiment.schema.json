@@ -1,0 +1,794 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "OrbitLabExperiment",
+  "type": "object",
+  "required": [
+    "version",
+    "experimentName",
+    "spacecraft",
+    "initialOrbit",
+    "propagation"
+  ],
+  "properties": {
+    "version": {
+      "type": "string",
+      "enum": [
+        "1.0",
+        "1.1"
+      ],
+      "description": "Schema version (1.1 when v1.1-only sections are used)"
+    },
+    "experimentName": {
+      "type": "string",
+      "maxLength": 100,
+      "description": "Human-readable label for the orbital experiment"
+    },
+    "description": {
+      "type": ["string", "null"],
+      "description": "Detailed description or user prompt intent"
+    },
+    "spacecraft": {
+      "type": "object",
+      "required": [
+        "name",
+        "dryMassKg"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_]{1,30}$",
+          "description": "GMAT identifier-safe spacecraft name"
+        },
+        "dryMassKg": {
+          "type": "number",
+          "minimum": 0.1,
+          "maximum": 500000,
+          "description": "Dry mass of the spacecraft in kilograms"
+        },
+        "coefficientOfDrag": {
+          "type": "number",
+          "default": 2.2,
+          "minimum": 0,
+          "maximum": 5
+        },
+        "dragAreaM2": {
+          "type": "number",
+          "default": 1,
+          "minimum": 0.01,
+          "maximum": 1000
+        },
+        "coefficientOfReflectivity": {
+          "type": "number",
+          "default": 1.8,
+          "minimum": 0,
+          "maximum": 2
+        },
+        "srpAreaM2": {
+          "type": "number",
+          "default": 1,
+          "minimum": 0.01,
+          "maximum": 1000
+        }
+      }
+    },
+    "centralBody": {
+      "type": "string",
+      "enum": [
+        "Earth",
+        "Moon",
+        "Mars",
+        "Mercury",
+        "Venus",
+        "Jupiter",
+        "Sun",
+        "Saturn",
+        "Uranus",
+        "Neptune"
+      ],
+      "default": "Earth"
+    },
+    "epoch": {
+      "type": "object",
+      "required": [
+        "format",
+        "value"
+      ],
+      "properties": {
+        "format": {
+          "type": "string",
+          "enum": [
+            "UTCGregorian",
+            "UTCModJulian",
+            "TAIGregorian",
+            "TAIModJulian",
+            "TTGregorian",
+            "TTModJulian",
+            "TDBGregorian",
+            "TDBModJulian"
+          ],
+          "default": "UTCGregorian"
+        },
+        "value": {
+          "type": "string",
+          "default": "01 Jan 2026 12:00:00.000"
+        }
+      }
+    },
+    "initialOrbit": {
+      "type": "object",
+      "required": [
+        "type",
+        "elements"
+      ],
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "Keplerian",
+            "Cartesian",
+            "ModifiedKeplerian",
+            "Equinoctial"
+          ]
+        },
+        "coordinateSystem": {
+          "type": "string",
+          "enum": [
+            "EarthMJ2000Eq",
+            "LunaMJ2000Eq",
+            "MarsMJ2000Eq",
+            "MercuryMJ2000Eq",
+            "VenusMJ2000Eq",
+            "JupiterMJ2000Eq",
+            "SunMJ2000Eq",
+            "SaturnMJ2000Eq",
+            "UranusMJ2000Eq",
+            "NeptuneMJ2000Eq",
+            "EarthMJ2000Ec",
+            "EarthFixed"
+          ],
+          "default": "EarthMJ2000Eq"
+        },
+        "elements": {
+          "type": "object",
+          "properties": {
+            "semiMajorAxisKm": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "Semi-major axis in km; periapsis safety is checked for the selected central body"
+            },
+            "eccentricity": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 0.99
+            },
+            "inclinationDeg": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 180
+            },
+            "raanDeg": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 360
+            },
+            "argumentOfPeriapsisDeg": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 360
+            },
+            "trueAnomalyDeg": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 360
+            },
+            "xKm": {
+              "type": "number"
+            },
+            "yKm": {
+              "type": "number"
+            },
+            "zKm": {
+              "type": "number"
+            },
+            "vxKmS": {
+              "type": "number"
+            },
+            "vyKmS": {
+              "type": "number"
+            },
+            "vzKmS": {
+              "type": "number"
+            },
+            "radiusPeriapsisKm": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "radiusApoapsisKm": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "equinoctialH": {
+              "type": "number",
+              "minimum": -1,
+              "maximum": 1
+            },
+            "equinoctialK": {
+              "type": "number",
+              "minimum": -1,
+              "maximum": 1
+            },
+            "equinoctialP": {
+              "type": "number"
+            },
+            "equinoctialQ": {
+              "type": "number"
+            },
+            "meanLongitudeDeg": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 360
+            }
+          }
+        }
+      }
+    },
+    "forceModel": {
+      "type": "object",
+      "default": {},
+      "properties": {
+        "gravityDegree": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 20,
+          "default": 4
+        },
+        "gravityOrder": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 20,
+          "default": 4
+        },
+        "pointMasses": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "Luna",
+              "Sun",
+              "Jupiter",
+              "Mars",
+              "Mercury",
+              "Venus",
+              "Earth"
+            ]
+          },
+          "default": [
+            "Luna",
+            "Sun"
+          ]
+        },
+        "atmosphericDrag": {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "default": false
+            },
+            "model": {
+              "type": "string",
+              "enum": [
+                "JacchiaRoberts",
+                "MSISE90"
+              ],
+              "default": "JacchiaRoberts"
+            }
+          }
+        },
+        "solarRadiationPressure": {
+          "type": "boolean",
+          "default": true
+        },
+        "dragModel": {
+          "type": ["string", "null"],
+          "enum": ["JacchiaRoberts", "MSISE90", null],
+          "description": "Explicit atmospheric drag model override (v1.1); null keeps the legacy atmosphericDrag.model behavior"
+        }
+      }
+    },
+    "maneuvers": {
+      "type": "array",
+      "default": [],
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "trigger"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_]{1,20}$"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "ImpulsiveBurn",
+              "TargetedHohmannTransfer"
+            ]
+          },
+          "trigger": {
+            "type": "object",
+            "required": [
+              "condition"
+            ],
+            "properties": {
+              "condition": {
+                "type": "string",
+                "enum": [
+                  "AtPeriapsis",
+                  "AtApoapsis",
+                  "ElapsedTimeSecs"
+                ]
+              },
+              "elapsedSecs": {
+                "type": "number",
+                "minimum": 0
+              }
+            }
+          },
+          "burnVector": {
+            "type": "object",
+            "properties": {
+              "coordinateSystem": {
+                "type": "string",
+                "enum": [
+                  "LocalVNB"
+                ],
+                "default": "LocalVNB"
+              },
+              "deltaVVectorKmS": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 3,
+                "maxItems": 3,
+                "description": "[V, N, B] in km/s"
+              }
+            }
+          },
+          "targetObjectives": {
+            "type": "object",
+            "properties": {
+              "targetOrbitRadiusKm": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "targetEccentricity": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 0.99
+              }
+            }
+          }
+        }
+      }
+    },
+    "propagation": {
+      "type": "object",
+      "required": [
+        "stopCondition"
+      ],
+      "properties": {
+        "integrator": {
+          "type": "string",
+          "enum": [
+            "RungeKutta89",
+            "PrinceDormand78"
+          ],
+          "default": "RungeKutta89"
+        },
+        "stopCondition": {
+          "oneOf": [
+            {
+              "type": "object",
+              "required": [
+                "type",
+                "value"
+              ],
+              "properties": {
+                "type": {
+                  "const": "ElapsedDays"
+                },
+                "value": {
+                  "type": "number",
+                  "minimum": 0.001,
+                  "maximum": 365
+                }
+              }
+            },
+            {
+              "type": "object",
+              "required": [
+                "type",
+                "value"
+              ],
+              "properties": {
+                "type": {
+                  "const": "ElapsedHours"
+                },
+                "value": {
+                  "type": "number",
+                  "minimum": 0.001,
+                  "maximum": 8760
+                }
+              }
+            },
+            {
+              "type": "object",
+              "required": [
+                "type",
+                "value"
+              ],
+              "properties": {
+                "type": {
+                  "const": "ElapsedSeconds"
+                },
+                "value": {
+                  "type": "number",
+                  "minimum": 0.001,
+                  "maximum": 31536000
+                }
+              }
+            },
+            {
+              "type": "object",
+              "required": [
+                "type",
+                "value"
+              ],
+              "properties": {
+                "type": {
+                  "const": "OrbitPeriods"
+                },
+                "value": {
+                  "type": "number",
+                  "minimum": 0.001,
+                  "maximum": 365
+                }
+              }
+            }
+          ]
+        },
+        "stepSizeSecs": {
+          "type": "number",
+          "minimum": 0.1,
+          "maximum": 3600,
+          "default": 60
+        }
+      }
+    },
+    "events": {
+      "type": ["array", "null"],
+      "description": "Mission events to locate during propagation (v1.1)",
+      "items": {
+        "type": "object",
+        "required": ["id", "type"],
+        "properties": {
+          "id": {"type": "string", "pattern": "^[A-Za-z0-9_]{1,30}$"},
+          "type": {"type": "string", "enum": ["eclipse", "contact"]},
+          "occultingBodies": {
+            "type": ["array", "null"],
+            "minItems": 1,
+            "items": {"type": "string", "enum": ["Earth", "Moon", "Mars", "Mercury", "Venus", "Jupiter", "Sun"]}
+          },
+          "stations": {
+            "type": ["array", "null"],
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "required": ["name", "latitudeDeg", "longitudeDeg", "altitudeKm"],
+              "properties": {
+                "name": {"type": "string", "pattern": "^[A-Za-z0-9_]{1,30}$"},
+                "latitudeDeg": {"type": "number", "minimum": -90, "maximum": 90},
+                "longitudeDeg": {"type": "number", "minimum": -180, "maximum": 180},
+                "altitudeKm": {"type": "number", "minimum": 0, "maximum": 100},
+                "minElevationDeg": {"type": "number", "minimum": 0, "maximum": 90, "default": 10}
+              }
+            }
+          }
+        }
+      }
+    },
+    "outputs": {
+      "type": ["object", "null"],
+      "description": "Export outputs for the run (v1.1)",
+      "properties": {
+        "ephemerisFormat": {"type": "string", "enum": ["CCSDS-OEM", "SPK", "STK"]},
+        "ephemerisStepSecs": {"type": "number", "exclusiveMinimum": 0, "maximum": 3600},
+        "reportFields": {"type": "array", "items": {"type": "string", "minLength": 1}}
+      }
+    },
+    "analysis": {
+      "type": ["object", "null"],
+      "description": "Post-run analysis requests (v1.1)",
+      "properties": {
+        "computeFuelBudget": {"type": "boolean", "default": true},
+        "assumeIspSecs": {"type": "number", "exclusiveMinimum": 0, "maximum": 20000}
+      }
+    }
+  },
+  "allOf": [
+    {
+      "properties": {
+        "maneuvers": {
+          "items": {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "TargetedHohmannTransfer"
+                }
+              },
+              "required": [
+                "type"
+              ]
+            },
+            "then": {
+              "properties": {
+                "targetObjectives": {
+                  "required": [
+                    "targetOrbitRadiusKm"
+                  ]
+                },
+                "trigger": {
+                  "properties": {
+                    "condition": {
+                      "enum": [
+                        "AtPeriapsis",
+                        "AtApoapsis"
+                      ]
+                    }
+                  }
+                }
+              },
+              "required": [
+                "targetObjectives"
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "centralBody": {
+            "const": "Earth"
+          }
+        },
+        "required": [
+          "centralBody"
+        ]
+      },
+      "then": {
+        "properties": {
+          "initialOrbit": {
+            "properties": {
+              "coordinateSystem": {
+                "enum": ["EarthMJ2000Eq", "EarthMJ2000Ec", "EarthFixed"]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "centralBody": {
+            "const": "Moon"
+          }
+        },
+        "required": [
+          "centralBody"
+        ]
+      },
+      "then": {
+        "properties": {
+          "initialOrbit": {
+            "properties": {
+              "coordinateSystem": {
+                "const": "LunaMJ2000Eq"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "centralBody": {
+            "const": "Mars"
+          }
+        },
+        "required": [
+          "centralBody"
+        ]
+      },
+      "then": {
+        "properties": {
+          "initialOrbit": {
+            "properties": {
+              "coordinateSystem": {
+                "const": "MarsMJ2000Eq"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "centralBody": {
+            "const": "Mercury"
+          }
+        },
+        "required": [
+          "centralBody"
+        ]
+      },
+      "then": {
+        "properties": {
+          "initialOrbit": {
+            "properties": {
+              "coordinateSystem": {
+                "const": "MercuryMJ2000Eq"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "centralBody": {
+            "const": "Venus"
+          }
+        },
+        "required": [
+          "centralBody"
+        ]
+      },
+      "then": {
+        "properties": {
+          "initialOrbit": {
+            "properties": {
+              "coordinateSystem": {
+                "const": "VenusMJ2000Eq"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "centralBody": {
+            "const": "Jupiter"
+          }
+        },
+        "required": [
+          "centralBody"
+        ]
+      },
+      "then": {
+        "properties": {
+          "initialOrbit": {
+            "properties": {
+              "coordinateSystem": {
+                "const": "JupiterMJ2000Eq"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "centralBody": {
+            "const": "Sun"
+          }
+        },
+        "required": [
+          "centralBody"
+        ]
+      },
+      "then": {
+        "properties": {
+          "initialOrbit": {
+            "properties": {
+              "coordinateSystem": {
+                "const": "SunMJ2000Eq"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "centralBody": {
+            "const": "Saturn"
+          }
+        },
+        "required": [
+          "centralBody"
+        ]
+      },
+      "then": {
+        "properties": {
+          "initialOrbit": {
+            "properties": {
+              "coordinateSystem": {
+                "const": "SaturnMJ2000Eq"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "centralBody": {
+            "const": "Uranus"
+          }
+        },
+        "required": [
+          "centralBody"
+        ]
+      },
+      "then": {
+        "properties": {
+          "initialOrbit": {
+            "properties": {
+              "coordinateSystem": {
+                "const": "UranusMJ2000Eq"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "centralBody": {
+            "const": "Neptune"
+          }
+        },
+        "required": [
+          "centralBody"
+        ]
+      },
+      "then": {
+        "properties": {
+          "initialOrbit": {
+            "properties": {
+              "coordinateSystem": {
+                "const": "NeptuneMJ2000Eq"
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

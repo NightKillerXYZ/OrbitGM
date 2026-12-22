@@ -1,0 +1,224 @@
+/* New desktop surface. Keep geometry and state owned by the workspace. */
+body.scene {
+ --edge:rgba(165,204,235,.19); --edge-hover:rgba(172,221,255,.48);
+ --glass:rgba(124,164,210,.105); --ink:#e5effb;
+ background:#070e1b;color:var(--ink)
+}
+.scene .app-shell {
+ background:radial-gradient(ellipse at 78% 19%,#10304088,transparent 47%),
+ radial-gradient(ellipse at 9% 82%,#24244490,transparent 47%),#070e1b;
+}
+.scene .global-banner {background:#050d1b}
+.scene .global-banner::before {
+ background:linear-gradient(90deg,#03091866,transparent 65%,#04091799),url('assets/earth-moon.png') center 33%/cover;
+ filter:none;opacity:.87
+}
+.scene .global-brand img {filter:grayscale(.65) brightness(1.65);width:114px;height:32px}
+.scene .brand-row .brand img.brand-wordmark {width:95px}
+.scene .sidebar,.scene .right-panel,.scene .topbar {
+ background:rgba(117,151,194,.095);border:1px solid var(--edge)
+}
+.scene .sidebar {border-radius:14px 0 0 0}
+.scene .right-panel {border-radius:14px 14px 0 0}
+.scene .main-area,.scene .simulation-card,.scene .workspace-heading,.scene .card-topline,
+.scene .telemetry-row,.scene .right-panel :is(.chat-composer,.panel-header,.panel-tabs,.panel-content,.app-footer) {background:transparent}
+.scene .topbar {margin-inline:-18px;padding-inline:18px;border-inline:none}
+.scene .app-shell :is(.workspace-heading h2,.panel-header h2,.card-title) {font-weight:550;color:#f3f8ff}
+.scene .app-shell :is(.card-subtitle,.workspace-label,.composer-hint,.app-footer,.composer-note,.breadcrumbs span,.tab,.side-heading span) {color:#adbfd2}
+.scene .app-shell :is(.nav-item,.mission-link,.sidebar-toggle,#addMission,.tab,.icon-button,.panel-collapse-toggle,.attach-btn,.sweep-template-btn) {background:transparent;border-color:transparent;color:#d1dfed}
+.scene .app-shell :is(.nav-item.active,.mission-link.selected,.view-toggle button.active,.right-panel .tab.active) {background:#70b8ed26;border-color:#92d3ff55;color:#cef0ff}
+.scene .right-panel .panel-tabs .tab.active {background:transparent;color:#a6deff;border-radius:0;border-bottom:2px solid #92cefb}
+.scene .app-shell :is(.nav-count,#account,.workspace-actions button:not(.export-menu *),.view-toggle,.simulation-controls,.control-btn,.speed-pill,.right-panel .suggestion,#chatForm,.telemetry-row>div,.result-badge,.result-chips span,.result-note,.panel-collapse-toggle) {
+ background:var(--glass);border:1px solid var(--edge);border-radius:8px;color:var(--ink)
+}
+.scene .app-shell :is(.nav-item,.mission-link,.workspace-actions button,.control-btn,.suggestion,.tab,.panel-collapse-toggle,.sidebar-toggle,#account):hover {background:#a1d9ff23;border-color:var(--edge-hover)}
+.scene .app-shell .live-status {background:#3cd8b41b;color:#90e0d1;padding:4px 8px;border-radius:14px;font-size:10px}
+.scene .app-shell .live-status i {background:#65cfbe}
+.scene .app-shell #demoBadge {color:#ffcd9f}
+.scene .app-shell .orbit-visual {background:#050c19;outline-color:var(--edge);isolation:isolate}
+.scene .orbit-visual::before {content:'';position:absolute;inset:0;background:url('assets/earth-moon.png') left top/155% auto;opacity:.21;pointer-events:none;z-index:-1}
+.scene #venusStudy {width:100%;height:100%;position:absolute;inset:0;touch-action:none;cursor:grab}
+.scene #venusStudy:active {cursor:grabbing}
+.scene #venusStudy:focus-visible {outline:2px solid #98dfff;outline-offset:-3px}
+.scene #orbitVisual:has(#venusStudy) > :is(.orbit-path,.planet,.sun-core,.sun-glow,.orbit-axis,.distance-line,.distance-label,.orbit-label,.space-grid) {display:none!important}
+.scene #orbitVisual .visual-caption,.scene .scale-label {pointer-events:none}
+.scene .app-shell .telemetry-row {padding:0;gap:7px;align-items:stretch}
+.scene .app-shell .telemetry-row>div {display:flex;flex-direction:column;justify-content:center;padding:5px 10px}
+.scene .app-shell .telemetry-row small {color:#b4c9db;line-height:1.2;white-space:normal}
+.scene .app-shell .telemetry-row b {color:#ffc39f;font-weight:500;white-space:normal}
+.scene .app-shell .telemetry-row b span {color:#becddd}
+.scene .app-shell .simulation-controls {padding-block:6px}
+.scene .app-shell :is(#playBtn,.send-btn) {background:#5684b2;color:white;border-radius:8px}
+.scene .app-shell .timeline {background:#4d5b72}
+.scene .app-shell :is(.timeline-knob,.timeline-fill) {background:#88c7ef}
+.scene .right-panel #promptInput {background:transparent;color:white}
+.scene .right-panel #promptInput::placeholder {color:#adc1d3}
+.scene .right-panel .chat-user-bubble .chat-user-text {color:white}
+.scene .right-panel :is(.chat-result,.assistant-message) {background:#253548cc;border:1px solid #97cbef40;color:#ebf5ff;border-radius:13px}
+.scene .right-panel .chat-result .assistant-message {background:none;border:none}
+.scene .right-panel .chat-result .result-chips span {padding:3px 5px;font-size:10px;border-radius:5px}
+.scene .right-panel .chat-result .result-chips [data-state=done] {color:#a3e8d8;background:#50b69a1c}
+.scene .right-panel .chat-result .result-chips [data-state=active] {color:#b4e2ff;border-color:#8acef9}
+.scene .right-panel .chat-result .result-chips [data-state=fail] {color:#ffb193}
+.scene .right-panel .chat-result progress {width:100%;height:5px;accent-color:#76d8c9}
+.scene .right-panel .chat-result .result-note {padding:6px;color:#c8d7e7}
+.scene .app-shell #runBadge {margin-left:auto;padding:4px 7px;font-size:10px;letter-spacing:.02em}
+.scene .app-shell #runBadge[data-stale] {color:#ffd5a8}
+.scene .app-shell select option {background:#142032;color:white}
+@media(min-width:1051px) {
+ .scene .app-shell:not(.sidebar-collapsed,.chat-collapsed,.simulation-maximized) {grid-template-columns:clamp(178px,15vw,244px) minmax(0,1fr) clamp(294px,23vw,410px)}
+ .scene .app-shell:not(.simulation-maximized) .main-area {padding-inline:18px}
+}
+@media(max-width:1350px) {
+ .scene .app-shell .workspace-actions {gap:5px}
+ .scene .app-shell .workspace-actions button.soft-button {padding-inline:7px;font-size:11px}
+ .scene .app-shell .right-panel .panel-tabs .tab {font-size:10.5px;padding-inline:1px}
+ .scene .app-shell .telemetry-row:has(>div:nth-child(6))>div {padding-inline:5px}
+ .scene .app-shell .telemetry-row:has(>div:nth-child(6)) small {font-size:8px}
+}
+/* Neutralize the legacy high-specificity :is() rules on shell chrome only. */
+body.scene #home .topbar {background:#7897bc16;border-color:var(--edge)}
+body.scene #panelContent>div:not(.chat-result,.result-note,.result-metrics,.equation-card,.physics-values) {background:transparent}
+body.scene #panelContent .chat-user-bubble {background:#00b0ef;color:white}
+body.scene #panelContent .chat-user-text {color:white}
+body.scene .sidebar .side-heading span {font-size:11px;text-transform:none;letter-spacing:.01em}
+body.scene .sidebar .nav-icon svg {display:block;width:16px;height:16px;margin:auto}
+body.scene .sidebar .active .nav-icon {color:#95d4ff}
+body.scene .card-topline {gap:8px}
+body.scene #view3dCanvas {max-width:100%;max-height:100%}
+body.scene #home .simulation-controls .time-label {white-space:nowrap}
+body.scene #home .simulation-controls:has(.speed-readout:not(:empty)) .time-label {display:none}
+body.scene .right-panel .panel-tabs .tab.active {border-bottom:2px solid #a4d5ff}
+body.scene .right-panel #panelContent .chat-result progress {display:block;margin:8px 0 2px}
+body.scene #home .view-toggle button:not(.active) {background:transparent}
+
+/* Old combined selectors inherit two IDs from library actions. Keep these
+   overrides specific to the mission controls, including pointer states. */
+body.scene .sidebar .primary-nav .nav-item,
+body.scene .sidebar :is(#toggleSidebar,#addMission) {background:transparent!important;border-color:transparent!important}
+body.scene .sidebar .primary-nav .nav-item.active {background:#78c0ee23!important;border-color:#8acbff4d!important}
+body.scene #home .workspace-actions>button,body.scene #home #exportBtn,
+body.scene #panelContent .suggestion,body.scene #resetBtn {background:var(--glass)!important;border-color:var(--edge)!important}
+body.scene .sidebar .primary-nav .nav-item:hover,
+body.scene .sidebar :is(#toggleSidebar,#addMission):hover,
+body.scene #home .workspace-actions>button:hover,body.scene #home #exportBtn:hover,
+body.scene #panelContent .suggestion:hover,body.scene #resetBtn:hover {background:#a1d9ff25!important;border-color:var(--edge-hover)!important}
+body.scene .right-panel .panel-tabs .tab.active::after {display:block;background:#96d6ff}
+
+
+/* Compact metric and navigation polish. */
+body.scene .app-shell .telemetry-row>div {min-width:0;gap:3px;align-items:flex-start}
+body.scene .app-shell .telemetry-row small {font-size:10px;line-height:1.25;letter-spacing:.025em}
+body.scene .app-shell .telemetry-row b {font-size:14px;line-height:1.25;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+body.scene .sidebar .nav-icon {width:22px;display:grid;place-items:center;flex:none}
+body.scene .sidebar .nav-icon svg {width:17px;height:17px;stroke-linecap:round;stroke-linejoin:round}
+@media(max-width:1050px){body.scene .app-shell .telemetry-row {overflow-x:auto} body.scene .app-shell .telemetry-row:has(>div:nth-child(6)) {grid-template-columns:repeat(6,minmax(115px,1fr))!important} body.scene .app-shell .telemetry-row:has(>div:nth-child(6)) small {font-size:10px}}
+
+body.scene .topbar button.top-avatar {background:transparent!important;border-color:transparent!important}
+body.scene .topbar button.top-avatar:hover {background:#a1d9ff25!important}
+body.scene .right-panel progress {appearance:none;-webkit-appearance:none;border:0;border-radius:99px;height:5px;overflow:hidden;background:#314958}
+body.scene .right-panel progress::-webkit-progress-bar {background:#314958;border-radius:99px}
+body.scene .right-panel progress::-webkit-progress-value {border-radius:99px;background:#68d7cb;box-shadow:0 0 6px #65e7e3}
+body.scene .right-panel progress.running::-webkit-progress-value {background:linear-gradient(90deg,#55bfb8,#a7fffa,#55bfb8);background-size:200% 100%;animation:orbit-progress 1.8s linear infinite}
+@keyframes orbit-progress {to {background-position:-200% 0}}
+@media(prefers-reduced-motion:reduce){body.scene .right-panel progress.running::-webkit-progress-value {animation:none}}
+body.scene.reduce-motion .right-panel progress.running::-webkit-progress-value {animation:none}
+
+body.scene .right-panel .stage-track {height:5px;margin:8px 0 2px;border-radius:9px;background:#314958;overflow:hidden}
+body.scene .right-panel .stage-fill {height:100%;position:relative;border-radius:9px;background:linear-gradient(90deg,#399d99,#8cf0e8);box-shadow:0 0 6px #65e7e3;overflow:hidden}
+body.scene .right-panel .stage-highlight {position:absolute;inset:0;width:45%;background:linear-gradient(90deg,transparent,#d0fffa,transparent);opacity:0}
+body.scene .right-panel .stage-track.running .stage-highlight {opacity:.8;animation:stage-sweep 1.8s linear infinite}
+@keyframes stage-sweep {from {transform:translateX(-110%)} to {transform:translateX(330%)}}
+@media(prefers-reduced-motion:reduce){body.scene .right-panel .stage-track.running .stage-highlight {animation:none;opacity:0}}
+body.scene.reduce-motion .right-panel .stage-track.running .stage-highlight {animation:none;opacity:0}
+
+body.scene #sweepForm[hidden] {display:none!important}
+
+/* Preview navigation remains usable with the status shown below each label. */
+body.scene .right-panel .panel-tabs .tab {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 3px;
+  padding-block: 6px;
+}
+body.scene .soon-tag {
+  display: inline-block;
+  color: #afdfff;
+  font-size: 9px;
+  line-height: 1.4;
+  font-weight: 500;
+  letter-spacing: .01em;
+  white-space: nowrap;
+}
+body.scene .nav-item .soon-tag {
+  margin-left: auto;
+  padding: 2px 6px;
+  background: #81caff14;
+  border-radius: 8px;
+}
+
+body.scene .deferred {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  min-width: 0;
+  border-radius: 12px;
+}
+body.scene .deferred .deferred-preview {
+  filter: blur(6px);
+  opacity: .55;
+  pointer-events: none;
+  user-select: none;
+}
+body.scene .below-grid .deferred-preview { height: 100%; }
+body.scene .panel-content .deferred { margin-block: 12px; }
+body.scene .secondary-page .deferred[aria-label="Learn"] { height: 100%; min-height: 0; }
+body.scene .app-shell .deferred > .deferred-status {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: #edf6ff;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: .015em;
+  background: #07101f42;
+}
+
+body.scene .panel-content .deferred[aria-label="Explanation"] {display:none;}
+@media (max-height:900px), (max-width:1050px) {
+  body.scene .panel-content .deferred[aria-label="Explanation"] {
+    display:block;
+    height:64px;
+    margin:10px 0 0;
+  }
+}
+
+body.scene .mission-examples {
+  display:grid;
+  grid-template-columns:1.15fr 1fr;
+  gap:6px;
+  margin-bottom:7px;
+}
+body.scene .right-panel .mission-examples button {
+  font:inherit;
+  font-size:11px;
+  line-height:1.25;
+  padding:6px 4px;
+  border-radius:9px;
+  background:#93beeb0d;
+  border:1px solid #9dcdf13d;
+  color:#c1dcf2;
+  cursor:pointer;
+}
+body.scene .right-panel .mission-examples #flybyExample {
+  background:#3799fd25;
+  border-color:#79bcff80;
+  color:#e1f3ff;
+}
+body.scene .mission-examples small {display:block;font-size:9px;margin-top:3px;}
+body.scene .mission-examples button:is(:focus-visible,:hover) {outline:1px solid #a4d9ff;}
+body.scene .mission-examples button:disabled {opacity:.55;cursor:wait;}
+body.scene [data-closest] {display:block;margin-top:8px;}

@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#070d1c" />
+  <title>Orbitlab New</title>
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="scene.css" />
+  <link rel="stylesheet" href="perspective.css" />
+  <link rel="stylesheet" href="prompt-builder.css" />
+  <link rel="stylesheet" href="natural-units.css" />
+  <link rel="stylesheet" href="example-catalogue.css">
+</head>
+<body class="scene">
+<script defer src="/student.js"></script>
+  <div class="app-shell">
+    <header class="global-banner" aria-label="OrbitLab welcome banner">
+      <div class="global-brand"><img src="assets/orbitlab-logo.png" alt="OrbitLab" /><span>Describe · Check · Run</span></div>
+      <div class="global-motto">GRAVITY TURNS MOTION INTO MEANING.</div>
+      <div class="global-message">EXPLORE A MORE<br />BEAUTIFUL UNIVERSE</div>
+      <time class="global-date" id="globalDate"><span></span><span></span></time>
+    </header>
+    <aside class="sidebar">
+      <div class="brand-row"><a class="brand" href="#home" aria-label="OrbitLab home"><img class="brand-wordmark" src="assets/orbitlab-logo.png" alt="OrbitLab" /><img class="brand-symbol" src="assets/orbitlab-small.svg" alt="" /></a><button class="sidebar-toggle" id="toggleSidebar" aria-label="Collapse navigation" aria-expanded="true" title="Collapse navigation">‹</button></div>
+      <div class="workspace-label">YOUR SPACE</div>
+      <nav class="primary-nav" aria-label="Main navigation">
+        <a class="nav-item active" href="#home"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.6"><path d="M3 10L12 3L21 10V21H3ZM9 21V13H15V21"/></svg></span>Home</a>
+        <a class="nav-item" href="#missions"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.6"><path d="M22 12A10 10 0 1 1 2 12A10 10 0 1 1 22 12M18 12A6 6 0 1 1 6 12A6 6 0 1 1 18 12"/></svg></span>Workspace</a>
+        <a class="nav-item" href="#learn"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.6"><path d="M5 3H20V21H5Q2 21 3 18V6Q3 3 5 3ZM3 18Q3 16 6 16H20M8 8H15"/></svg></span>Learn<span class="soon-tag">Coming soon</span></a>
+        <a class="nav-item" href="#library"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.6"><path d="M3 3H10V10H3ZM14 3H21V10H14ZM3 14H10V21H3ZM14 14H21V21H14Z"/></svg></span>Mission Library</a>
+
+
+      </nav>
+      <div class="side-divider"></div>
+      <div class="side-heading"><span>Featured Missions</span><button class="icon-button small" id="addMission" aria-label="Add a mission">＋</button></div>
+
+
+
+      <div id="featured"></div><div class="sidebar-bottom">
+
+        <button class="profile" id="account" aria-expanded="false" aria-controls="accountPanel"><img class="portrait" alt=""><span class="profile-name"><b data-name></b><small>Local workspace</small></span>⋯</button>
+      </div>
+    </aside>
+
+    <main class="main-area" id="home">
+      <header class="topbar"><div class="breadcrumbs"><span>Workspace</span><span class="crumb-slash">/</span><b>Venus in Motion</b></div><div class="top-actions"><span class="live-status"><i></i> SIMULATION READY</span><button class="top-avatar" aria-label="Open profile"><img class="portrait" alt=""></button></div></header>
+      <section class="welcome-row"><div><div class="eyebrow"><span class="eyebrow-line"></span>MISSION CONTROL <span class="eyebrow-line"></span></div><h1>Venus in <span>Motion</span></h1><p>Explore how gravity shapes the path of a planet around the Sun.</p></div><div class="mission-progress"><div class="progress-ring"><span>2<span class="ring-slash">/</span>5</span></div><div><small>MISSION PROGRESS</small><b>Orbit Explorer</b><span>2 of 5 steps complete</span></div></div></section>
+      <div class="workspace-heading"><div><div class="section-kicker">MISSION WORKSPACE</div><h2>Orbital mechanics</h2></div><div class="workspace-actions"><button class="soft-button" id="saveMission" disabled>Save prompt template</button><button class="soft-button max-view-button" id="toggleMaxView" aria-pressed="false"><span>⛶</span> Max View</button><div class="export-wrap"><button class="soft-button" id="exportBtn" aria-haspopup="true" aria-expanded="false"><span>↧</span> Export</button><div class="export-menu" id="exportMenu" hidden></div></div></div></div>
+      <div class="dashboard-grid">
+        <section class="simulation-card">
+          <div class="card-topline"><div><div class="card-title"><span class="tiny-spark">✦</span> Orbital view <span class="info">i</span></div><div class="card-subtitle">Observe Venus as it travels around the Sun</div></div><div class="view-toggle"><button class="active" data-view="2D">2D</button><button data-view="3D">3D</button></div></div>
+          <div class="orbit-visual" id="orbitVisual"><div class="space-grid"></div><div class="orbit-label label-venus">VENUS</div><div class="orbit-label label-sun">THE SUN</div><div class="orbit-path path-outer"></div><div class="orbit-path path-main"></div><div class="orbit-path path-inner"></div><div class="sun-glow"></div><div class="sun-core"></div><div class="planet venus-planet" id="venusPlanet"><span></span></div><div class="planet earth-planet"></div><div class="planet mars-planet"></div><div class="orbit-axis"></div><div class="distance-line"></div><div class="distance-label">0.72 AU</div><div class="scale-label">NOT TO SCALE</div><div class="visual-caption"><span class="caption-dot"></span><span>VENUS</span><b id="captionSpeed">35.0 km/s</b></div></div>
+          <div class="telemetry-row"><div><small>ORBITAL PERIOD</small><b>224.7 <span>days</span></b></div><div><small>AVG. DISTANCE</small><b>108.2 <span>million km</span></b></div><div><small>ORBITAL SPEED</small><b id="speedMetric">35.0 <span>km/s</span></b></div><div><small>ECCENTRICITY</small><b>0.007</b></div></div>
+          <div class="simulation-controls"><div class="play-controls"><button class="control-btn primary-control" id="playBtn" aria-label="Play simulation">Ⅱ</button><button class="control-btn" id="resetBtn" aria-label="Reset simulation">↻</button><span class="control-divider"></span><select class="speed-pill" id="speedSelect" aria-label="Replay speed"><option value="0.05">0.05×</option><option value="0.1">0.1×</option><option value="0.2">0.2×</option><option value="0.5" selected>0.5×</option><option value="1">1×</option><option value="2">2×</option><option value="5">5×</option><option value="10">10×</option><option value="20">20×</option><option value="custom">Custom…</option></select><input class="speed-custom" id="speedCustom" type="number" min="0.01" max="100" step="0.01" value="0.5" aria-label="Custom replay speed" hidden><span class="speed-readout" id="speedReadout" aria-live="polite"></span></div><div class="time-control"><span class="time-label">SIMULATION TIME</span><b id="simTime">DAY 0.00</b><div class="timeline"><div class="timeline-fill" id="timelineFill"></div><span class="timeline-knob" id="timelineKnob"></span></div></div><span class="running-indicator"><i id="runIndicator"></i><span id="runText">PAUSED</span></span></div>
+        </section>
+      </div>
+      <div class="below-grid"><div class="deferred" aria-label="Explanation"><section class="concept-card deferred-preview" inert aria-hidden="true"><div class="concept-icon">◉</div><div><small>KEY CONCEPT</small><h3>Gravity is the architect of orbit</h3><p>A planet’s forward motion and the Sun’s gravitational pull work together to create a stable, curved path.</p></div><button class="text-link" data-tab-link="Understanding">Explore concept <span>↗</span></button></section><span class="deferred-status">Coming soon</span></div><section class="next-card"><div class="next-card-icon">✦</div><div><small>UP NEXT</small><b>Try a new scenario</b><span>Change the planet’s speed and see what happens.</span></div><button class="next-arrow" id="tryScenario">→</button></section></div>
+      <section class="secondary-page" id="secondaryPage" aria-live="polite"></section>
+    </main>
+
+    <aside class="right-panel"><div class="panel-header"><div><div class="section-kicker">ORBITLAB</div><h2>Assistant</h2></div><button class="panel-collapse-toggle" id="panelCollapseBtn" aria-label="Collapse assistant panel" title="Collapse assistant panel">›</button></div><div class="panel-tabs" role="tablist"><button class="tab active" data-tab="Chat">Chat</button><button class="tab" data-tab="Understanding">Understanding<span class="soon-tag">Coming soon</span></button><button class="tab" data-tab="Results">Results</button><button class="tab" data-tab="Graph">Graph</button><button class="tab" data-tab="Physics">Physics<span class="soon-tag">Coming soon</span></button><button class="tab" data-tab="Details">Details</button></div><div class="panel-content" id="panelContent"></div><div class="chat-composer" id="chatComposer"><div class="composer-hint"><span>✦</span> Ask about your mission or try a scenario</div><form id="chatForm"><textarea id="promptInput" rows="1" placeholder="Describe an orbit to simulate" aria-label="Ask a question or describe a scenario"></textarea><div class="composer-bottom"><button type="button" class="sweep-template-btn" aria-expanded="false" data-sweep-template="1" aria-label="Insert sweep template">Compare / Sweep</button><span class="composer-note">AI responses can make mistakes</span><button class="send-btn" type="submit" aria-label="Send prompt">↑</button></div></form></div><div class="app-footer">OrbitLab is a research and education tool. Review the generated script and results before relying on them. Not for flight operations.</div></aside>
+  </div>
+  <div class="toast" id="toast" role="status"></div>
+  <script src="../ui_adapter.js"></script>
+  <script src="natural-units.js"></script>
+  <script src="plots.js"></script>
+  <script src="perspective.js"></script>
+  <script src="view3d.js"></script>
+  <script src="groundtrack.js"></script>
+  <section id="accountPanel" hidden>
+  <header><img class="portrait" alt=""><div><b data-name></b><small>Local workspace</small></div></header>
+  <button id="profileLink">Profile <span>›</span></button>
+  <button id="settingsLink">Settings <span>›</span></button>
+</section>
+<form id="preferences" hidden>
+  <h1 id="prefTitle"></h1>
+  <div id="identity">
+    <label>Display name<input required maxlength="40" id="displayName"></label>
+    <fieldset><legend>Choose an avatar</legend><div id="choices"></div></fieldset>
+  </div>
+  <label id="clockSetting">Clock format<select id="clockFormat"><option value="12">12 hour</option><option value="24">24 hour</option></select></label>
+  <section id="naturalSettings" hidden><h2>Experimental units</h2>
+<label class="nu-toggle-row"><span>Natural units (eV)</span><input type="checkbox" id="naturalUnitsToggle" class="nu-switch" role="switch" aria-label="Natural units"></label>
+<p class="nu-guide">Set c = ℏ = 1. Display mission quantities using powers of eV. GMAT physics and standard exports stay unchanged.</p>
+<details class="nu-guide"><summary>How to read natural units</summary>
+<p>Length and time share the same inverse-energy dimension but have different conversion factors. Angles and speeds are dimensionless (eV⁰). UTC dates remain dates.</p>
+<table><thead><tr><th>Quantity</th><th>Conventional</th><th>Natural</th></tr></thead><tbody>
+<tr><td>Distance</td><td>1 km</td><td>5.06773 × 10⁹ eV⁻¹</td></tr>
+<tr><td>Time</td><td>1 s</td><td>1.51927 × 10¹⁵ eV⁻¹</td></tr>
+<tr><td>Mass</td><td>1 kg</td><td>5.60959 × 10³⁵ eV</td></tr>
+<tr><td>Speed</td><td>1 km/s</td><td>3.33564 × 10⁻⁶ eV⁰</td></tr>
+<tr><td>Angle</td><td>90°</td><td>1.5708 eV⁰</td></tr>
+<tr><td>Area</td><td>1 m²</td><td>2.56819 × 10¹³ eV⁻²</td></tr>
+</tbody></table>
+<p>Generated chat quantities include dimension tags so the app can reverse them before interpreting. Raw GMAT scripts and standard-format files keep conventional units for interoperability.</p><small>NIST CODATA 2022 constants.</small></details></section>
+  <button class="save">Save changes</button>
+  <button type="button" id="prefCancel">Cancel</button>
+</form>
+<script src="app.js"></script>
+<script src="prompt-builder.js"></script>
+  <script src="example-catalogue.js"></script>
+
+<section id="library" hidden>
+  <header><h1>Mission Library</h1><button id="createMission">＋ New mission</button></header>
+  <div class="collection">
+    <div>
+      <input type="search" placeholder="Search missions" aria-label="Search missions" id="searchMissions">
+      <div id="entries"></div>
+    </div>
+    <div class="inspection">
+      <article id="review">
+        <h2 id="reviewName"></h2>
+        <p id="reviewPrompt"></p>
+        <div id="actions"></div>
+      </article>
+      <form id="editor" hidden>
+        <h2 id="editTitle"></h2>
+        <label>Name<input id="missionName" required maxlength="60"></label>
+        <label>Mission prompt<textarea id="missionPrompt" required rows="5"></textarea></label>
+        <label>Mission icon <select id="missionIcon"><option value="">Automatic</option></select></label>
+        <label><input type="checkbox" id="pin"> Show in Featured Missions</label>
+        <footer><button class="primary">Save</button><button type="button" id="cancelEdit">Cancel</button></footer>
+      </form>
+    </div>
+  </div>
+</section>
+<script src="account.js"></script>
+<script src="library.js"></script><script src="venus-study.js"></script></body>
+</html>

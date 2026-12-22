@@ -1,0 +1,42 @@
+#orbitVisual:not(.view-3d) .observer,
+#orbitVisual:has(.observer) #view3dUI:not(.open),
+#orbitVisual.view-3d:has(.observer) :is(#epochOverlay,.visual-caption),
+#orbitVisual.view-3d::before,.observer [hidden]{display:none!important}
+#orbitVisual:has(.observer) #view3dUI.open{top:46px!important;z-index:35!important}
+#orbitVisual .observer{position:absolute;inset:0;z-index:30;pointer-events:none;font:12px/1.35 system-ui;color:#e6f5ff;letter-spacing:normal;text-transform:none}
+.observer :is(.obBar,.obLook,.obChase,.obPick,.obTime){position:absolute;left:8px;max-width:calc(100% - 16px);background:#091621ed;border:1px solid #89cfed44;border-radius:10px;padding:4px;pointer-events:auto}
+.observer .obBar{top:7px;display:flex;gap:2px;flex-wrap:wrap}
+.observer .obOrigins{position:absolute;left:8px;top:47px;display:flex;gap:2px;max-width:calc(100% - 16px);pointer-events:auto;background:#091621ed;border:1px solid #89cfed44;padding:3px;border-radius:10px}
+.observer .obOrigins button{font-size:clamp(10px,.8vw,12px);padding:5px 6px}
+.observer .obOrigins button[aria-pressed=true]{background:#b5defe;color:#082539}
+.observer :is(button,select){font:600 clamp(10px,.85vw,13px) system-ui;color:#d4eeff;background:#152c40;padding:6px 8px;border:0;border-radius:6px;cursor:pointer}
+.observer button:is(:hover,[aria-pressed=true]),.observer button[data-enter]:enabled{background:#86e7d3;color:#061d27}
+.observer button:disabled{opacity:.55;cursor:default}
+.observer :is(.obLook,.obChase,.obPick){top:84px;padding:5px 9px;font-size:11px}
+.obPick input{vertical-align:middle;width:clamp(70px,8vw,135px);accent-color:#86e7d3}
+.obPick output{color:#86e7d3}
+.observer .obTime{bottom:7px;padding:5px 9px;font:11px/1.4 Consolas,monospace}
+.obMark,.obMoon,.obBody,.obCraft{position:absolute;transform:translate(-50%,-50%);color:#fff;text-shadow:0 1px 3px #000;white-space:nowrap}
+.obBody,.obMoon,.obCraft{margin-top:17px;font-weight:600}
+.obBody{margin-left:-24px}
+.obMoon{margin-top:-18px}
+.obCraft.behind:before{border-style:dashed;box-shadow:none}
+.observer .obPick input{margin:0 5px}
+.obMark,.obCraft:before{border-radius:100%;width:14px;height:14px;border:2px solid #8bffdf;box-shadow:0 0 0 2px #042034,0 0 12px #5bfed9}
+.obCraft:before{content:'';position:absolute;top:-15px;left:50%;transform:translateX(-50%);width:5px;height:5px}
+
+.observer .obCustomise,.observer .obEditor{position:absolute;right:9px;pointer-events:auto;border:1px solid #83dacc80}
+.observer .obCustomise{bottom:44px;background:#122e40}
+.observer .obEditor{left:9px;right:auto;bottom:43px;width:min(226px,43%);max-height:calc(100% - 53px);overflow:auto;border-radius:12px;background:#081927f7;box-shadow:0 6px 18px #0006}
+.obEditor fieldset{border:none;margin:0;min-width:0;padding:6px 10px 10px}
+.obEditor legend{padding:10px 0 0;color:#9ff0df;font-weight:700}
+.obEditor label{display:flex;align-items:center;justify-content:space-between;margin:5px 0;gap:3px;font-size:11px}
+.obEditor input,.obEditor select{width:55%;min-width:0;border:1px solid #355269;border-radius:6px;background:#152c40;color:#ecf7ff;padding:4px;font:12px system-ui}
+.obEditor input[type=color]{height:27px;cursor:pointer;padding:1px}
+.obEditor small{color:#bccee0;display:block;font-size:11px;line-height:1.4;margin:7px 0}
+.obEditor [type=submit]{background:#86e7d3;color:#051b27}
+.obEditor fieldset div:last-child{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end}
+.obFeedback{font-size:11px;color:#ffd984;overflow-wrap:anywhere;margin-bottom:5px}
+.observer .obName{position:absolute;bottom:49px;left:50%;transform:translateX(-50%);max-width:52%;overflow-wrap:anywhere;background:#081725cc;color:#caf6ff;border-radius:6px;padding:3px 7px;font-weight:600}
+.obName:empty{display:none}
+.observer:has(.obEditor:not([hidden])) .obCustomise{visibility:hidden}

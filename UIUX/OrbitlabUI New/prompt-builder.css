@@ -1,0 +1,53 @@
+
+/* Independent, optional student prompt builder. */
+.composer-hint:has(.pb-open){display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.pb-open{margin-left:auto;white-space:nowrap;font:inherit;font-size:11px;font-weight:650;color:#bde9ff;background:#153047;border:1px solid #28475e;border-radius:9px;padding:6px 9px;cursor:pointer}
+.pb-open:hover{background:#21455c;color:#f1fbff}
+.pb-dialog{width:min(740px,94vw);max-height:92vh;margin:auto;padding:0;color:#e4eefc;background:#102034;border:1px solid #30465f;border-radius:18px;box-shadow:0 25px 100px #0008;overflow:auto;font-size:14px;scrollbar-color:#30475b #102034}
+.pb-dialog::backdrop{background:rgba(3,9,16,.75);backdrop-filter:blur(3px)}
+.pb-dialog .pb-header{display:flex;justify-content:space-between;gap:18px;padding:22px 26px 16px;border-bottom:1px solid #263c51}
+.pb-kicker{font-size:10px;letter-spacing:.15em;color:#85b5d5;font-weight:700}
+.pb-header h2{font-size:23px;margin:4px 0 6px;font-weight:690;color:#f1f7ff}
+.pb-header p{color:#9db1c8;font-size:13px;line-height:1.45;margin:0}
+.pb-close{align-self:flex-start;border:1px solid #32485e;border-radius:9px;background:#17293b;color:#d6e7f8;width:34px;height:34px;font-size:23px;cursor:pointer;flex:none}
+.pb-form{padding:17px 26px 22px}
+.pb-types{border:0;margin:0 0 18px;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pb-types legend{color:#dbebf7;font-weight:650;margin-bottom:8px}
+.pb-types label{position:relative;cursor:pointer}
+.pb-types input{position:absolute;opacity:0;inset:0;width:100%;height:100%}
+.pb-types label span{display:flex;flex-direction:column;gap:5px;cursor:pointer;padding:12px 14px;border:1px solid #334b61;background:#16293c;border-radius:12px;min-height:67px}
+.pb-types input:checked+span{border-color:#73d7cc;background:#183e48;box-shadow:0 0 0 1px #73d7cc44}
+.pb-types input:focus-visible+span{outline:2px solid #92e0f4}
+.pb-types b{font-size:14px}
+.pb-types small{font-size:11px;color:#a9c0d2;line-height:1.3}
+.pb-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px 16px;margin-bottom:14px}
+.pb-grid label,.pb-preview label{font-weight:600;font-size:12px;color:#c9d9e9;display:flex;flex-direction:column;gap:6px;min-width:0}
+.pb-grid input,.pb-grid select,.pb-preview textarea{background:#0b1727;border:1px solid #2f465c;border-radius:9px;color:#e2eef9;font:inherit;width:100%;min-width:0;min-height:39px;padding:8px 10px;box-sizing:border-box}
+.pb-grid input:focus,.pb-grid select:focus,.pb-preview textarea:focus{outline:2px solid #70c7e5;outline-offset:1px}
+.pb-grid input::placeholder{color:#647d96}
+.pb-grid .pb-unit{display:grid;grid-template-columns:1fr 103px;gap:6px}
+.pb-advanced{margin:0 0 15px;background:#142639;border:1px solid #2d4357;border-radius:11px;padding:11px 13px}
+.pb-advanced summary{cursor:pointer;font-weight:650;color:#d8e9f6}
+.pb-advanced summary small,.pb-preview small{color:#86a0b5;font-size:11px;font-weight:400;margin-left:6px}
+.pb-advanced .pb-grid{margin:13px 0 0}
+.pb-info{font-size:12px;color:#a5bacb;line-height:1.4;margin:6px 0 12px}
+.pb-preview{margin-top:9px;padding:13px 15px;border:1px solid #2a4c62;border-radius:12px;background:#13283b}
+.pb-preview label{flex-direction:row;justify-content:space-between;margin-bottom:8px}
+.pb-preview textarea{font-size:13px;line-height:1.5;resize:vertical;min-height:86px}
+#pbError{color:#ffb3a0;font-size:12px;margin:5px 0 0}
+#pbError:empty{display:none}
+.pb-footer{display:flex;justify-content:flex-end;gap:9px;margin-top:16px}
+.pb-footer button{font:inherit;font-weight:650;border-radius:9px;padding:9px 17px;cursor:pointer}
+.pb-cancel{color:#c3d6e8;background:#172c42;border:1px solid #324a62}
+.pb-primary{color:#071c27;background:#86d9d2;border:1px solid #9ae9de}
+.pb-primary:hover{background:#a5eee3}
+.pb-dialog [hidden]{display:none!important}
+@media(max-width:600px){.pb-form,.pb-dialog .pb-header{padding:14px}.pb-grid,.pb-types{grid-template-columns:1fr}.pb-dialog{max-height:94vh}}
+
+/* Mantissa and exponent have separate controls; original number retains precision. */
+.pb-powers{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(60px,.52fr);align-items:center;gap:7px;width:100%;min-width:0}
+.pb-powers .pb-power-symbol{font-size:16px;white-space:nowrap;color:#a8cadd;font-weight:620}
+.pb-powers input{width:100%;min-width:0;font-variant-numeric:tabular-nums}
+.pb-powers input:last-child{font-size:13px;align-self:start;border-color:#3a5c72}
+.natural-units .pb-grid .pb-unit{display:block}
+.pb-footer{position:sticky;bottom:0;background:#102034;padding:10px 0 2px;z-index:2}
