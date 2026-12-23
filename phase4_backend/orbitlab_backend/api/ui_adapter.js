@@ -133,7 +133,20 @@
     }
   }
 
-  async function createExperiment(text) {
+  async function exampleHeaders(original, retry) {
+    const headers = { 'Content-Type': 'application/json' };
+    if (typeof window !== 'undefined' && window.orbitDiagnosticsEnabled &&
+        getApiBase() === window.location.origin) {
+      try {
+        const ticket = await window.pywebview.api.diagnostic_ticket(original);
+        if (ticket) headers['X-OrbitLab-Example'] = ticket;
+        if (ticket && retry) headers['X-OrbitLab-Retry'] = '1';
+      } catch (_) { /* A diagnostics problem must never prevent a run. */ }
+    }
+    return headers;
+  }
+
+  async function createExperiment(text, original) {
     if (isMockMode()) {
       return { id: 'mock-id' };
     }
@@ -141,7 +154,7 @@
     try {
       res = await fetchImpl()(getApiBase() + '/api/experiments', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: await exampleHeaders(original || text),
         body: JSON.stringify({ text: text })
       });
     } catch (e) {
@@ -200,8 +213,8 @@
   // Convenience: create + stream events until the final result/error arrives.
   // Resolves {events, result} or {events, error}. Rejects only when the
   // server cannot be reached at all.
-  function runExperiment(text, onEvent) {
-    return createExperiment(text).then(function (created) {
+  function runExperiment(text, onEvent, original) {
+    return createExperiment(text, original).then(function (created) {
       return new Promise(function (resolve, reject) {
         var events = [];
         var sub;
@@ -270,10 +283,10 @@
 
   // Sweeps: create a sweep job, then poll GET /api/sweeps/{id} until it
   // finishes. Resolves {sweep}. Rejects only when the server is unreachable.
-  function createSweep(payload) {
+  async function createSweep(payload, original) {
     return fetchImpl()(getApiBase() + '/api/sweeps', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: await exampleHeaders(original || payload.text),
       body: JSON.stringify(payload || {})
     }).then(function (res) {
       if (!res.ok) {
@@ -311,10 +324,10 @@
       });
     });
   }
-  function runFollowup(payload) {
+  async function runFollowup(payload, original, retry) {
     return fetchImpl()(getApiBase() + '/api/followups', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: await exampleHeaders(original || payload.text, retry),
       body: JSON.stringify(payload || {})
     }).then(function (res) {
       if (!res.ok) {

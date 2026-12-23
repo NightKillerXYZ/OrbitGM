@@ -3,7 +3,8 @@ from __future__ import annotations
 import asyncio, logging, time, subprocess
 from pathlib import Path
 from typing import Dict, Any, Optional
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect, BackgroundTasks, HTTPException, Request
+from orbitlab_backend import diagnostics as diag
+from fastapi import Depends, FastAPI, WebSocket, WebSocketDisconnect, BackgroundTasks, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
@@ -91,7 +92,7 @@ def create_app() -> FastAPI:
             pass
         return out
 
-    @app.post("/api/experiments")
+    @app.post("/api/experiments", dependencies=[Depends(diag.observe)])
     async def create_experiment(req: CreateExpRequest, background_tasks: BackgroundTasks):
         if not req.text or not req.text.strip():
             raise HTTPException(422, "text must be a non-empty string")
@@ -178,7 +179,7 @@ def create_app() -> FastAPI:
                                  headers={"Content-Disposition":
                                           f"attachment; filename=orbitlab-{jid}.{ext}"})
 
-    @app.post("/api/sweeps")
+    @app.post("/api/sweeps", dependencies=[Depends(diag.observe)])
     async def create_sweep(req: dict, background_tasks: BackgroundTasks):
         # {text? | experiment?, parameter, values[] | start/stop/step}.
         # Sequential background runs with progress; at most 10 values.
@@ -209,7 +210,7 @@ def create_app() -> FastAPI:
                 base_raw = extracted_from_experiment(base_exp)
                 base_body = base_exp.get("centralBody", "Earth")
             except Exception as e:
-                logger.warning(f"sweep base experiment unusable: {e}")
+                logger.warning("sweep base experiment unusable")
                 raise HTTPException(422, "The base run could not be reused: it is missing orbit details. Run the base mission first, then sweep.")
         elif isinstance(base_text, str) and base_text.strip():
             pass
@@ -230,7 +231,7 @@ def create_app() -> FastAPI:
             raise HTTPException(404, "sweep not found")
         return rec
 
-    @app.post("/api/followups")
+    @app.post("/api/followups", dependencies=[Depends(diag.observe)])
     async def create_followup(req: dict, background_tasks: BackgroundTasks):
         # {parentExperiment, text}: patch ONLY the stated fields of the
         # parent front step (deterministic regex first, else extractor patch
@@ -258,7 +259,7 @@ def create_app() -> FastAPI:
         try:
             base_raw = extracted_from_experiment(parent)
         except Exception as e:
-            logger.warning(f"followup parent experiment unusable: {e}")
+            logger.warning("followup parent experiment unusable")
             raise HTTPException(422, "The previous run cannot be patched: it is missing details. Send the full request again.")
         patched, changed, notes, matched = parse_followup_patches(text, base_raw, _radius)
         if not matched:
@@ -427,9 +428,15 @@ async def run_job(jid: str, text: str):
             if __import__('os').getenv('ORBITLAB_V3')=='1' and text.strip().casefold()!=beta.lunar.PROMPT.casefold():
                 from . import transfers_v3
                 mission=transfers_v3.request(text)
-                if isinstance(mission,transfers_v3.Clarify):raise beta.Setup(transfers_v3.explain(mission))
+                if isinstance(mission,transfers_v3.Clarify):
+                    diag.capture(route="deterministic", normalized=mission.model_dump(),
+                                 status="clarification" if mission.reason in ("choose_encounter","departure","destination") else "blocked",
+                                 stage="setup", error=mission.reason)
+                    raise beta.Setup(transfers_v3.explain(mission))
             coast=mission or beta.parse(text)
         except beta.Setup as exc:
+            if mission is None:
+                diag.capture(route="deterministic", status="blocked", stage="setup", error="unsupported_setup")
             err=dict(stage="setup",code="unsupported_setup",message=str(exc))
             store.update(jid,status="failed",error=err)
             store.add_event(jid,{"type":"final","error":err})
@@ -439,8 +446,11 @@ async def run_job(jid: str, text: str):
         else:
             last_stage["name"]="simulate"
             try:
+                diag.capture(route="deterministic", normalized=mission.model_dump() if mission else None)
                 result=await transfers_v3.execute(mission) if mission else await beta.execute(coast)
+                diag.complete(result)
             except Exception:
+                diag.capture(status="failed", simulation="failed", stage="simulate", error="gmat_unverified")
                 logger.exception("Local GMAT coast failed")
                 err=dict(stage="simulate",code="gmat_unverified",message="GMAT did not return a verified trajectory. No physical outcome is known.")
                 store.update(jid,status="failed",error=err)
@@ -477,7 +487,7 @@ async def run_job(jid: str, text: str):
     except PipelineError as e:
         err={"stage": e.stage, "code": e.code, "message": e.message, "details": e.details}
         try:
-            logger.warning("job %s failed at %s (%s): %s | details=%s", jid, e.stage, e.code, e.message, e.details)
+            logger.warning("job %s failed at %s (%s)", jid, e.stage, e.code)
         except Exception:
             pass
         try:
@@ -544,6 +554,7 @@ async def run_sweep(sid: str, base_text, base_raw, base_body: str,
             raw = ex_res.extracted
         results = []
         for value in values:
+            diag.start_variant()
             try:
                 patched = apply_sweep_to_extracted(raw, parameter, value, _radius)
 
@@ -563,6 +574,7 @@ async def run_sweep(sid: str, base_text, base_raw, base_body: str,
                 results.append(out)
                 rec["rows"].append(summarize_result(value, out))
             except Exception as e:
+                diag.failure(e)
                 det = getattr(e, "details", None) or {}
                 msg = (det.get("explanation") or getattr(e, "message", None) or str(e))[:300]
                 rec["rows"].append({"value": value, "status": "failed", "error": msg,
@@ -580,7 +592,8 @@ async def run_sweep(sid: str, base_text, base_raw, base_body: str,
                           "rows": rec["rows"], "series": series}
         rec["status"] = "success"
     except Exception as e:
-        logger.warning(f"sweep {sid} failed: {e}")
+        diag.failure(e)
+        logger.warning("sweep %s failed (%s)", sid, type(e).__name__)
         rec["status"] = "failed"
         det = getattr(e, "details", None) or {}
         rec["error"] = (det.get("explanation") or getattr(e, "message", None) or str(e))[:300]
@@ -623,7 +636,7 @@ async def run_followup(fid: str, patched: dict):
         rec["status"] = "failed"
         rec["error"] = (det.get("explanation") or getattr(e, "message", None) or "pipeline failed")[:300]
     except Exception as e:
-        logger.warning(f"followup {fid} failed: {e}")
+        logger.warning("followup %s failed (%s)", fid, type(e).__name__)
         rec["status"] = "failed"
         rec["error"] = "The follow-up failed unexpectedly. Please try again."[:300]
 

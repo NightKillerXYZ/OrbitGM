@@ -1,0 +1,18 @@
+#diagnosticSettings{border-bottom:1px solid #30485d;padding-bottom:16px;margin-bottom:16px}
+#diagnosticSettings p,#diagnosticReview p{font-size:13px;line-height:1.5;color:#bed0e2;margin:9px 0}
+#preferences #diagnosticSettings button,#diagnosticReview button{font-size:13px;background:#253f59;border:1px solid #42617d;border-radius:8px;color:#e9f5ff;padding:9px 13px;cursor:pointer}
+#diagnosticSettings [role=status]{display:inline-block;margin:6px 0 0 10px}
+#diagnosticReview{width:min(700px,90vw);max-height:85vh;margin:auto;padding:22px;border:1px solid #365675;background:#102030;color:#e9f5ff;border-radius:14px}
+#diagnosticReview[open]{display:flex;flex-direction:column}
+#diagnosticReview::backdrop{background:#000a}
+#diagnosticReview :is(header,footer){position:static;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+#diagnosticReview h2{font-size:19px;margin:0}
+#diagnosticReview .diagList{overflow:auto}
+#diagnosticReview .diagList>div{display:flex;align-items:flex-start;gap:10px;padding:12px 4px;border-top:1px solid #30485d}
+#diagnosticReview details{min-width:0;overflow-wrap:anywhere;font-size:14px;line-height:1.5}
+#diagnosticReview summary{cursor:pointer}
+#diagnosticReview input{appearance:auto;flex:none;margin-top:3px;width:16px;height:16px}
+#diagnosticReview pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;padding:12px;background:#09121c}
+#diagnosticReview .remove{color:#ffbdb7;background:transparent;border-color:#9d5350}
+#diagnosticReview button:disabled{opacity:.55;cursor:default}
+#diagnosticReview button:enabled:hover,#preferences #diagnosticSettings button:hover{filter:brightness(1.25)}

@@ -162,6 +162,8 @@ class HttpInterpreterClient(IExperimentInterpreter):
                     content=first["message"]["content"]
                 except (KeyError, IndexError, TypeError) as e:
                     raise ValueError(f"Unexpected chat-completions response shape: {str(data)[:200]}") from e
+                from orbitlab_backend import diagnostics as diag
+                diag.fallback_raw(content)
                 if isinstance(content, dict):
                     return content
                 if not isinstance(content, str):

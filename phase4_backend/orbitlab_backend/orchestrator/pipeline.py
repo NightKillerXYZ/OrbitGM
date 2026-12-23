@@ -38,6 +38,8 @@ class PipelineEvent:
     duration: float
     message: str
     details: Optional[Dict[str,Any]]=None
+from orbitlab_backend import diagnostics as diag
+
 STAGES=["extract","interpret","verify","validate","compile","simulate","parse","explain"]
 class Pipeline:
     def __init__(self, extractor=None, interpreter=None, explainer=None, gmat_runner=None, cache=None):
@@ -66,7 +68,16 @@ class Pipeline:
             self.explainer=get_explainer()
     def _hash_prompt(self, prompt: str) -> str:
         return hashlib.sha256(prompt.encode()).hexdigest()
-    async def run(self, user_text: str, event_cb: Optional[Callable[[PipelineEvent],Any]]=None) -> Dict[str,Any]:
+    async def run(self, user_text: str, event_cb=None) -> Dict[str,Any]:
+        try:
+            result = await self._run(user_text, event_cb)
+        except Exception as exc:
+            diag.failure(exc)
+            raise
+        diag.complete(result)
+        return result
+
+    async def _run(self, user_text: str, event_cb: Optional[Callable[[PipelineEvent],Any]]=None) -> Dict[str,Any]:
         start_all=time.perf_counter()
         warnings_all=[]; experiment_json=None; prompt=None; sent_data=None; trajectory=None; explanation=None
         cache_key=None
@@ -78,7 +89,7 @@ class Pipeline:
                         await r
                 except Exception:
                     pass
-            logger.info(f"event {event.type} stage={event.stage} dur={event.duration:.3f}s msg={event.message}")
+            logger.info(f"event {event.type} stage={event.stage} dur={event.duration:.3f}s")
         # extract
         t0=time.perf_counter()
         await emit(PipelineEvent("stage_started","extract",0,"Starting extraction"))
@@ -127,17 +138,22 @@ class Pipeline:
                 from orbitlab_core.mission_v3 import orbit_request, interpret
                 import json as v3json
                 request=orbit_request(prompt)
+                diag.capture(route="deterministic", normalized=request)
                 interpret(v3json.dumps(request),prompt)
                 returned_json=request['experiment']
             elif hasattr(self.interpreter, 'interpret_prompt'):
+                diag.capture(route="interpreter", canonical=prompt)
                 returned_json=await self.interpreter.interpret_prompt(prompt, warming_callback=warming)
             else:
+                diag.capture(route="interpreter", canonical=prompt)
                 returned_json=self.interpreter.interpret(prompt)
+                diag.fallback_raw(returned_json)
                 if isinstance(returned_json, str):
                     import json as _j
                     returned_json=_j.loads(returned_json)
             dur=time.perf_counter()-t0
             await emit(PipelineEvent("stage_completed","interpret",dur,"Interpretation succeeded"))
+            diag.fallback_raw(returned_json)
             experiment_json=returned_json
         except PipelineError:
             raise
@@ -315,7 +331,7 @@ class Pipeline:
                 dur=time.perf_counter()-t0
                 # Full pydantic text goes to the server log only; the user
                 # sees the friendly typed message (no field paths/URLs).
-                logger.warning("validate schema failed: %s: %s", type(e).__name__, str(e)[:2000])
+                logger.warning("validate schema failed: %s", type(e).__name__)
                 await emit(PipelineEvent("stage_failed","validate",dur,"Schema error: mission format mismatch"))
                 raise SchemaError(str(e), details={"raw": str(e), "explanation": SCHEMA_FRIENDLY})
             res=AstrodynamicValidator.validate(experiment_obj)
@@ -347,6 +363,7 @@ class Pipeline:
                     explanation=failure_explanation("validate", "; ".join(res.errors))
                 raise ValidationFailed("; ".join(res.errors), details={"errors":res.errors,"warnings":warnings_all,"explanation":explanation})
             dur=time.perf_counter()-t0
+            diag.capture(validated=experiment_json)
             await emit(PipelineEvent("stage_completed","validate",dur,"Validation passed", {"warnings":warnings_all}))
         except PipelineError:
             raise

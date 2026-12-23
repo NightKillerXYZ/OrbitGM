@@ -37,10 +37,20 @@ def checked(result,prompt):
 class PrivatePatchInterpreter:
     async def interpret_prompt(self,prompt,warming_callback=None):
         from orbitlab_core.mission_v3 import SYSTEM
+        from orbitlab_backend import diagnostics as diag
+        _, commit, base = settings()
+        diag.model_call(prompt, "Ministral-3B-v2.3.1-patch", commit, base)
         task=asyncio.create_task(asyncio.to_thread(rpc,SYSTEM,prompt))
         if warming_callback and not (await asyncio.wait({task},timeout=10))[0]:
             await warming_callback()
-        return checked(await task,prompt)
+        result = await task
+        if isinstance(result, dict):
+            diag.capture(raw=result.get("output"))
+        try:
+            return checked(result, prompt)
+        except Exception:
+            diag.capture(replyRejected=True)
+            raise
 
 if __name__=="__main__":
     import modal

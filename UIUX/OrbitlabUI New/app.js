@@ -1078,12 +1078,13 @@ function runFollowupFromForm(){
   if(useMock()){showToast('Follow-ups need the backend - demo mode is offline');return;}
   const inp=document.querySelector('#followupText');
   let text=inp&&inp.value?String(inp.value).trim():'';
+  const original=text;
   if(window.NaturalUnits?.active())text=window.NaturalUnits.standardPrompt(text);
   if(!text){showToast('Describe the change first');return;}
   if(!lastResult||!lastResult.experiment){showToast('Run a scenario first');return;}
   const adapter=globalThis.OrbitLabAdapter;
   showToast('Follow-up running - patched run');
-  adapter.runFollowup({parentExperiment:lastResult.experiment,text:text})
+  adapter.runFollowup({parentExperiment:lastResult.experiment,text:text},original)
    .then(out=>{
     const fr=out&&(out.followup||out.result);
     if(fr&&fr.status==='success'&&fr.result){
@@ -1139,7 +1140,7 @@ function rejectionOrReach(err,what){
   return 'Cannot reach the server at '+base+' - is the backend running?';
 }
 function finishRun(ok){runFinished=true;runActive=false;clearTimeout(runTimer);setBusy(false);setLiveStatusSafe(ok?(transferResultIssue(lastResult)?'TRANSFER TARGET NEEDS REVIEW':'SIMULATION COMPLETE'):'RUN FAILED');const cur=chatLog[chatLog.length-1];if(cur&&!cur.finished){cur.result=lastResult;cur.error=lastError;cur.finished=true;cur.events=runEvents.slice();}if(lastResult?.mode)updateDemoBadge(lastResult.mode==='demo');if(ok&&lastResult)renderRealRun();renderTab(activeTab);updateTelemetry();refreshExportState();if(ok&&!transferResultIssue(lastResult))completeObjective();}
-function runChatFollowup(text,parentExperiment){
+function runChatFollowup(text,parentExperiment,original){
   chatLog.push({prompt:text,result:null,error:null,events:[],finished:false});
   runEvents=[];runActive=true;runFinished=false;runSlow=false;
   lastJobId=null;lastScript=null;
@@ -1149,7 +1150,7 @@ function runChatFollowup(text,parentExperiment){
   runTimer=setTimeout(()=>{if(!runFinished){runSlow=true;if(activeTab==='Chat')renderTab('Chat');showToast('Still simulating - this can take a few minutes');}},60000);
   const adapter=globalThis.OrbitLabAdapter;
   showToast('Follow-up running - patched run');
-  adapter.runFollowup({parentExperiment:parentExperiment,text:text})
+  adapter.runFollowup({parentExperiment:parentExperiment,text:text},original||text,true)
    .then(out=>{
      const fr=out&&(out.followup||out.result);
      if(fr&&fr.status==='success'&&fr.result){
@@ -1158,7 +1159,7 @@ function runChatFollowup(text,parentExperiment){
     })
    .catch(err=>{
      const msg=String((err&&err.message)||err||'');
-     if(/follow-up rejected: 422/.test(msg)){runBrandNew(text);return;}
+     if(/follow-up rejected: 422/.test(msg)){runBrandNew(text,original);return;}
      const rej=rejectionDetail(err);
      if(rej&&rej.detail){lastError={stage:'verify',code:'followup_rejected',message:'Follow-up rejected: '+rej.detail,explanation:rej.detail};showToast(('Follow-up rejected: '+rej.detail).slice(0,160));try{clearRunDrawing();}catch(e){}finishRun(false);return;}
      const base=(adapter&&adapter.getApiBase)?adapter.getApiBase():'the configured address';lastError={stage:'unknown',code:'cannot_reach',message:'Cannot reach the server at '+base+' - is the backend running?'};showToast('Follow-up failed - is the backend running?');try{clearRunDrawing();}catch(e){}finishRun(false);
@@ -1236,7 +1237,7 @@ function parseSweepRequest(text){
   else{out.start=start;out.stop=stop;out.step=step;}
   return out;
 }
-function runChatSweep(parsed){
+function runChatSweep(parsed,original){
   chatLog.push({prompt:parsed.originalText,result:null,error:null,events:[],finished:false});
   runEvents=[];runActive=true;runFinished=false;runSlow=false;
   lastJobId=null;lastScript=null;
@@ -1250,7 +1251,7 @@ function runChatSweep(parsed){
   else{payload.start=parsed.start;payload.stop=parsed.stop;payload.step=parsed.step;}
   const n=parsed.values?parsed.values.length:(parsed.start+'-'+parsed.stop+'/'+parsed.step);
   showToast('Sweep running - '+n+' sequential runs');
-  adapter.createSweep(payload).then(created=>{
+  adapter.createSweep(payload,original||parsed.originalText).then(created=>{
     let polls=0, timer=null;
     const pollOnce=()=>{
       polls+=1;
@@ -1335,6 +1336,7 @@ function toggleSweepForm(){
   }catch(e){return false;}
 }
 function runSweepFormValues(parameter,valuesText,durationText,baseText){
+  const original=['Sweep',parameter,valuesText,durationText,baseText].filter(Boolean).join(' ');
   if(window.NaturalUnits?.active()){
     const nu=window.NaturalUnits,unit={altitude:'km',inclination:'°',burn_size:'m/s',mass:'kg'}[parameter];
     if(unit){
@@ -1360,11 +1362,17 @@ function runSweepFormValues(parameter,valuesText,durationText,baseText){
     const parsed={parameter:parameter,baseText:full,originalText:'Sweep '+parameter+' '+String(valuesText).trim()+' - '+base,hasDuration:true};
     if(ps.values)parsed.values=ps.values;
     else{parsed.start=ps.start;parsed.stop=ps.stop;parsed.step=ps.step;}
-    runChatSweep(parsed);
+    runChatSweep(parsed,original);
     return true;
   }catch(e){showToast('Sweep failed to start');return false;}
 }
+function recordChatStop(original, reason){
+  if(window.orbitDiagnosticsEnabled){
+    window.pywebview.api.diagnostic_ticket(original,reason).catch(()=>{});
+  }
+}
 function runScenario(prompt){
+  const original=prompt;
   if(window.NaturalUnits?.active()) prompt=window.NaturalUnits.standardPrompt(prompt);
   if(window.loadedMissionDraft){window.loadedMissionDraft=null; const crumb=document.querySelector('.breadcrumbs b');if(crumb)crumb.textContent='Mission run';}
   const rawText=String(prompt==null?'':prompt);
@@ -1380,10 +1388,11 @@ function runScenario(prompt){
     const moon=/moon|lunar/i.test(text)?enabled:q.moon;
     const sun=/sun|solar/i.test(text)?enabled:q.sun;
     runBrandNew(q.mass+' kg satellite at '+q.height+' km Earth orbit '+q.inclination+' degrees inclination '+
-      (moon?'with':'without')+' lunar gravity'+(sun?', include Sun gravity':'')+' for '+q.duration+' seconds');
+      (moon?'with':'without')+' lunar gravity'+(sun?', include Sun gravity':'')+' for '+q.duration+' seconds',original);
     return;
   }
   if(lastResult?.beta && looksLikeFollowup(text)){
+    recordChatStop(original,'full_coast');
     showToast('Please send the full coast including the new settings.');return;
   }
   if(pendingSweep&&looksLikeBareDuration(text)){
@@ -1391,25 +1400,26 @@ function runScenario(prompt){
     const dur=text.replace(/^[Ff]or\s+/,'').replace(/[.?!]?\s*$/,'');
     p.baseText=p.baseText.replace(/\s*[.?!]?\s*$/,'')+' for '+dur+'.';
     p.hasDuration=true;
-    runChatSweep(p);return;
+    runChatSweep(p,original);return;
   }
   const parsedSweep=looksLikeSweep(text)?parseSweepRequest(text):null;
   pendingSweep=null;
-  if(parsedSweep&&parsedSweep.error==='max10'){showToast('Sweeps allow at most 10 values');return;}
+  if(parsedSweep&&parsedSweep.error==='max10'){recordChatStop(original,'sweep_limit');showToast('Sweeps allow at most 10 values');return;}
   if(parsedSweep){
     if(!parsedSweep.hasDuration){
+      recordChatStop(original,'duration');
       pendingSweep=parsedSweep;
       chatLog.push({prompt:text,result:null,error:{code:'needs_clarification',details:{missing:['duration']}},finished:true});
       setLiveStatusSafe('INPUT NEEDED');renderTab('Chat');
       showToast('Sweep needs a duration - reply e.g. "2 hours"');
       return;
     }
-    runChatSweep(parsedSweep);return;
+    runChatSweep(parsedSweep,original);return;
   }
-  if(parentExp&&looksLikeFollowup(text)){runChatFollowup(text,parentExp);return;}
-  runBrandNew(text);
+  if(parentExp&&looksLikeFollowup(text)){runChatFollowup(text,parentExp,original);return;}
+  runBrandNew(text,original);
 }
-function runBrandNew(text){
+function runBrandNew(text,original){
   lastPrompt=text;
   chatLog.push({prompt:text,result:null,error:null,events:[],finished:false});
   lastResult=null;lastError=null;runEvents=[];runActive=true;runFinished=false;runSlow=false;
@@ -1419,7 +1429,7 @@ function runBrandNew(text){
   clearTimeout(runTimer);
   runTimer=setTimeout(()=>{if(!runFinished){runSlow=true;if(activeTab==='Chat')renderTab('Chat');showToast('Still simulating - this can take a few minutes');}},60000);
   const adapter=globalThis.OrbitLabAdapter;
-  adapter.runExperiment(text,ev=>{runEvents.push(ev);const cur=chatLog[chatLog.length-1];if(cur&&!cur.finished)cur.events.push(ev);if(activeTab==='Chat')renderTab('Chat');})
+  adapter.runExperiment(text,ev=>{runEvents.push(ev);const cur=chatLog[chatLog.length-1];if(cur&&!cur.finished)cur.events.push(ev);if(activeTab==='Chat')renderTab('Chat');},original)
     .then(out=>{if(out&&out.id)lastJobId=out.id;if(out&&out.error){lastError=out.error;lastJobId=null;lastScript=null;try{clearRunDisplay();}catch(e){}showToast(out.error.code==='schema_error'?'Run failed: the AI\'s answer didn\'t fit the mission format':('Run failed: '+(out.error.message||'unknown error')));}else if(out&&out.result){lastResult=out.result;showToast(transferResultIssue(lastResult)?'Simulation complete - transfer target needs review':'Run complete - Results updated');}finishRun(!!(out&&out.result));})
     .catch(()=>{const base=(adapter&&adapter.getApiBase)?adapter.getApiBase():'the configured address';lastError={stage:'unknown',code:'cannot_reach',message:'Cannot reach the server at '+base+' - is the backend running?'};showToast('Cannot reach the server');try{clearRunDrawing();}catch(e){}finishRun(false);});
 }

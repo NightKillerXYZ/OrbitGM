@@ -135,6 +135,66 @@ class DesktopExports:
         except Exception:
             return False
 
+    def diagnostic_ticket(self, original, blocked=None):
+        if not self._trusted_page():
+            return None
+        from orbitlab_backend.diagnostics import history
+        try:
+            ticket = history.issue(original)
+            if ticket and blocked in ("sweep_limit", "duration", "full_coast"):
+                item = history.take(ticket)
+                if item:
+                    item[-1].data["request"] = "chat"
+                    item[-1].run.update(status="blocked" if blocked == "sweep_limit" else "clarification",
+                                        stage="setup", error=blocked)
+                    history.finish(item)
+                return None
+            return ticket
+        except Exception:
+            history.failed = True
+            return None
+
+    def diagnostic_control(self, action):
+        if not self._trusted_page():
+            return None
+        from orbitlab_backend.diagnostics import history
+        try:
+            if action in ("enable", "disable"):
+                history.enable(action == "enable")
+            elif action == "clear":
+                history.clear()
+            elif action not in ("review", "state"):
+                return None
+            items = history.rows() if action == "review" else []
+            return dict(enabled=history.enabled, failed=history.failed, items=items)
+        except Exception:
+            return dict(enabled=history.enabled, failed=True, items=[])
+
+    def diagnostic_export(self, ids):
+        if not self._trusted_page():
+            return "unavailable"
+        from orbitlab_backend.diagnostics import history
+        from pathlib import Path
+        import webview
+        try:
+            history.export(ids)  # Validate selection before showing a Save dialog.
+            target = self._window.create_file_dialog(
+                webview.FileDialog.SAVE, save_filename="orbitlab-review.jsonl",
+                file_types=("Selected examples (*.jsonl)",))
+            if not target:
+                return "cancelled"
+            path = Path(target if isinstance(target, str) else target[0])
+            if path.suffix.lower() != ".jsonl" or not self._trusted_page():
+                return "unavailable"
+            content = history.export(ids)
+            with path.open("x", encoding="utf8") as out:
+                out.write(content)
+            return "saved"
+        except FileExistsError:
+            return "exists"
+        except Exception:
+            return "unavailable"
+
     def save_lab_file(self, name, content):
         import webview
         from pathlib import Path
@@ -380,6 +440,13 @@ def main(argv=None):
         return 1
     print("Backend is up. Opening the OrbitLab window ...")
     try:
+        from orbitlab_backend.diagnostics import history
+        if history.path.exists():
+            try:
+                with history.database():
+                    pass  # Remove expired examples even when collection stays off.
+            except Exception:
+                history.failed = True
         api=DesktopExports(base_url, ui_path=DESKTOP_UI_PATH)
         width, height, x, y = preview_bounds()
         window=webview.create_window(WINDOW_TITLE, base_url + quote(DESKTOP_UI_PATH) + "?orbitlab_desktop=1",

@@ -34,10 +34,19 @@ def checked(result, prompt):
 class PrivateInterpreter:
     async def interpret_prompt(self, prompt, warming_callback=None):
         from .interpreter_client import INTERPRETER_SYSTEM_PROMPT
+        from orbitlab_backend import diagnostics as diag
+        diag.model_call(prompt, "Ministral-3B-epoch-2", COMMIT, BASE_REV)
         task = asyncio.create_task(asyncio.to_thread(rpc, INTERPRETER_SYSTEM_PROMPT, prompt))
         if warming_callback and not (await asyncio.wait({task}, timeout=10))[0]:
             await warming_callback()
-        return checked(await task, prompt)
+        result = await task
+        if isinstance(result, dict):
+            diag.capture(raw=result.get("output"))
+        try:
+            return checked(result, prompt)
+        except Exception:
+            diag.capture(replyRejected=True)
+            raise
 
 
 if __name__ == "__main__":
