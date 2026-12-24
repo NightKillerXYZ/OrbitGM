@@ -113,7 +113,9 @@ document.addEventListener('keydown',event=>{
   if(event.key==='Escape'){showMenu(false);byId('account').focus();}
   if(['ArrowUp','ArrowDown'].includes(event.key)){
     event.preventDefault();
-    byId(document.activeElement===byId('profileLink')?'settingsLink':'profileLink').focus();
+    const items = [...menuPanel.querySelectorAll('button:not([hidden]):not(:disabled)')];
+    const step = event.key==='ArrowUp' ? -1 : 1;
+    items[(items.indexOf(document.activeElement)+items.length+step)%items.length]?.focus();
   }
 });
 preferences.onsubmit=async event=>{

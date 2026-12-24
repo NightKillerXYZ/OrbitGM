@@ -135,6 +135,24 @@ class DesktopExports:
         except Exception:
             return False
 
+    def account_control(self, action):
+        if not self._trusted_page():
+            return None
+        from orbitlab_backend.desktop_account import session
+        return session.control(action)
+
+    def account_allowance(self):
+        if not self._trusted_page():
+            return None
+        from orbitlab_backend.desktop_account import session
+        return session.allowance()
+
+    def account_ticket(self, text):
+        if not self._trusted_page():
+            return None
+        from orbitlab_backend.desktop_account import session
+        return session.issue(text)
+
     def history_control(self, action):
         if not self._trusted_page():
             return None

@@ -93,15 +93,22 @@ def create_app() -> FastAPI:
         return out
 
     @app.post("/api/experiments", dependencies=[Depends(diag.observe)])
-    async def create_experiment(req: CreateExpRequest, background_tasks: BackgroundTasks):
+    async def create_experiment(req: CreateExpRequest, background_tasks: BackgroundTasks, request: Request):
         if not req.text or not req.text.strip():
             raise HTTPException(422, "text must be a non-empty string")
+        interpreter = None
+        ticket = request.headers.get("X-OrbitLab-Hosted")
+        if ticket is not None:
+            from orbitlab_backend.desktop_account import session
+            interpreter = session.consume(ticket, req.text) if _is_local_request(request) else None
+            if interpreter is None:
+                raise HTTPException(401, "Hosted session expired. Sign in again or use local mode.")
         job=store.create(req.text)
         job.status="running"
         # log stage timings without secrets
         logger.info(f"created job {job.id}")
         # run pipeline as background task
-        background_tasks.add_task(run_job, job.id, req.text)
+        background_tasks.add_task(run_job, job.id, req.text, interpreter)
         return {"id": job.id}
 
     @app.get("/api/experiments/{jid}")
@@ -402,8 +409,8 @@ def create_app() -> FastAPI:
 
     return app
 
-async def run_job(jid: str, text: str):
-    pipeline=Pipeline()
+async def run_job(jid: str, text: str, interpreter=None):
+    pipeline=Pipeline(interpreter=interpreter) if interpreter is not None else Pipeline()
     last_stage={"name": None}
     # event callback pushes to store
     async def cb(event):

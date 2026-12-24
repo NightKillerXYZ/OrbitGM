@@ -24,8 +24,11 @@ def rpc(system,prompt):
     return json.loads(result.stdout)
 
 def checked(result,prompt):
-    from orbitlab_core.mission_v3 import interpret, Orbit
     _,commit,base=settings()
+    return checked_revision(result, prompt, commit, base)
+
+def checked_revision(result, prompt, commit, base):
+    from orbitlab_core.mission_v3 import interpret, Orbit
     if (result.get("commit")!=commit or result.get("base")!=base or
             result.get("prompt_sha256")!=hashlib.sha256(prompt.encode()).hexdigest()):
         raise ValueError("Hosted model revision or request mismatch")

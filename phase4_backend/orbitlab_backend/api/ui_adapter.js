@@ -151,15 +151,23 @@
       return { id: 'mock-id' };
     }
     var res;
+    const headers = await exampleHeaders(original || text);
+    if (typeof window !== 'undefined' && window.OrbitAccount?.hosted) {
+      if (getApiBase() !== window.location.origin) throw new Error('Hosted requests require the desktop app.');
+      const ticket = await window.pywebview.api.account_ticket(text);
+      if (!ticket) throw new Error('Sign in again or switch to local mode.');
+      headers['X-OrbitLab-Hosted'] = ticket;
+    }
     try {
       res = await fetchImpl()(getApiBase() + '/api/experiments', {
         method: 'POST',
-        headers: await exampleHeaders(original || text),
+        headers: headers,
         body: JSON.stringify({ text: text })
       });
     } catch (e) {
       throw cannotReach();
     }
+    if (res.status === 401) throw new Error('Sign in again or switch to local mode.');
     if (!res.ok) throw new Error('create failed ' + res.status);
     return await res.json();
   }

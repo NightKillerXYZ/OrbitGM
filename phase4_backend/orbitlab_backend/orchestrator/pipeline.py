@@ -134,7 +134,8 @@ class Pipeline:
         try:
             async def warming():
                 await emit(PipelineEvent("model_warming_up","interpret",time.perf_counter()-t0,"Model warming up (10s no response)"))
-            if __import__('os').getenv('ORBITLAB_V3')=='1' and __import__('os').getenv('ORBITLAB_DEMO_MODE')=='true':
+            if (__import__('os').getenv('ORBITLAB_V3')=='1' and __import__('os').getenv('ORBITLAB_DEMO_MODE')=='true'
+                    and not getattr(self.interpreter, 'account_hosted', False)):
                 from orbitlab_core.mission_v3 import orbit_request, interpret
                 import json as v3json
                 request=orbit_request(prompt)
@@ -737,7 +738,9 @@ class Pipeline:
             result["elapsedSeconds"]=0.0
         try:
             from orbitlab_backend.frontstep.demo import demo_enabled
-            if demo_enabled():
+            if getattr(self.interpreter, 'account_hosted', False):
+                result["mode"]="hosted"
+            elif demo_enabled():
                 result["mode"]="demo"
         except Exception:
             pass
