@@ -774,6 +774,14 @@ def _orbit_numbers_ok(orbit: Any) -> bool:
             return False
     return True
 
+def _expand_million_distances(text):
+    """Normalize distance phrases only, before both extraction and verification."""
+    import re
+    from decimal import Decimal
+    return re.sub(r"(?<![\w.,])(\d{1,12}(?:\.\d{1,12})?)\s+million\s+(?=km\b|kilomet(?:er|re)s?\b)",
+                  lambda m: format(Decimal(m[1])*1000000, "f")+" ", text, flags=re.I)
+
+
 class FrontStepExtractor:
     def __init__(self, extractor_client=None):
         self.extractor_client=extractor_client
@@ -1303,6 +1311,7 @@ class FrontStepExtractor:
         prompt=build_canonical_prompt(normalized)
         return ExtractionResult("ok", data=normalized, prompt=prompt, extracted=extracted, warnings=conv_warnings)
     async def process(self, user_text: str) -> ExtractionResult:
+        user_text=_expand_million_distances(user_text)
         extractor_failed=False
         if self.extractor_client:
             try:
@@ -1320,6 +1329,7 @@ class FrontStepExtractor:
             raise ExtractorUnavailable()
         return res
     def process_sync(self, user_text: str) -> ExtractionResult:
+        user_text=_expand_million_distances(user_text)
         extractor_failed=False
         if self.extractor_client and hasattr(self.extractor_client, 'extract_sync'):
             try:

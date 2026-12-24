@@ -62,11 +62,14 @@ Propagate Encounter(Voyager) {{Voyager.ElapsedSecs = {2*window}}};
   return p-ep('Earth',et+u) if b=='Moon' else p
  source=ep('Earth',et) if b!='Moon' else np.zeros(6)
  err=max(norm(ref(t[k])[:3]-a[k,7:10]) for k in (0,j,-1))
+ # The companion column is Earth relative to Sun, or Sun relative to Earth.
+ sign=-1 if b=='Moon' else 1
+ companion_error=max(norm(sign*ep('Earth',et+t[k])[:3]-a[k,19:22]) for k in (0,j,-1))
  start=a[0,1:7]-source
  sp.unload(str(data/'planetary_ephem/spk/DE405AllPlanets.bsp'))
- if norm(start[:3]-x[:3])>10 or norm(start[3:]-x[3:]-perturb*unit(x[3:]))>.001 or err>.25:raise ValueError(('ephemeris',err,start-x))
+ if norm(start[:3]-x[:3])>10 or norm(start[3:]-x[3:]-perturb*unit(x[3:]))>.001 or max(err,companion_error)>.25:raise ValueError(('ephemeris',err,start-x))
  if r<=radius+200 or r>aim*1.15 or speed**2<2*mu/r or abs(tau-sec)>=window*.99:raise ValueError(('miss',r,tau-sec))
- result=dict(centerCheckAltitudeKm=float(alt2),centerCheckTimeShiftS=float(tau2-tau),body=b,epoch=date,days=days,dv=float(dv),distance=float(r),altitude=float(r-radius),speed=float(speed),elapsed=float(tau),closestUTC=sp.et2utc(et+tau,'ISOC',3),samples=len(t),ephemerisErrorKm=float(err),frameErrorKm=float(mismatch),parking=parking.tolist())
+ result=dict(companionErrorKm=float(companion_error),centerCheckAltitudeKm=float(alt2),centerCheckTimeShiftS=float(tau2-tau),body=b,epoch=date,days=days,dv=float(dv),distance=float(r),altitude=float(r-radius),speed=float(speed),elapsed=float(tau),closestUTC=sp.et2utc(et+tau,'ISOC',3),samples=len(t),ephemerisErrorKm=float(err),frameErrorKm=float(mismatch),parking=parking.tolist())
  return result,a,src
 if __name__=='__main__':
  for b in sys.argv[1:]:

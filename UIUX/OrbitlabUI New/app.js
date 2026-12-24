@@ -178,9 +178,10 @@ function downloadExport(kind){
 }
 /* Body-centred fit: the origin (central body) maps to the card centre and the
    whole path fits with a margin. Returns null when nothing drawable. */
-function fitOrbit(pts,W,H,margin){try{
+function fitOrbit(pts,W,H,margin,scene){try{
  if(!Array.isArray(pts)||!pts.length)return null;
  let maxR=0;for(const p of pts){const r=pointRadiusKm(p);if(r!=null&&r>maxR)maxR=r;}
+ if(scene)maxR=MissionView.extent(pts,scene,maxR);
  if(!(maxR>0))return null;
  const m=(margin==null?16:margin);
  const scale=Math.min((W-2*m)/(2*maxR),(H-2*m)/(2*maxR));
@@ -303,7 +304,7 @@ function isCurrentFlyby(result){return chatLog.at(-1)?.result===result;}
 function chatOutcomeBody(){
   if(lastError && ['unsupported_setup','gmat_unverified'].includes(lastError.code))
     return '<div class="chat-result"><strong>'+(lastError.stage==='setup'?'Check the setup':'Simulation unavailable')+'</strong> '+escapeHtml(lastError.message)+'</div>';
-  if(lastResult?.beta) return '<div class="chat-result" data-coast="true"><strong>'+escapeHtml(lastResult.beta.title)+'</strong><br>'+escapeHtml(lastResult.beta.details)+(lastResult.flyby&&isCurrentFlyby(lastResult)?'<button class="page-button" data-closest>Show closest approach</button>':'')+'</div>';
+  if(lastResult?.beta) return '<div class="chat-result" data-coast="true"><strong>'+escapeHtml(lastResult.beta.title)+'</strong><br>'+escapeHtml(lastResult.beta.details)+(MissionView.describe(lastResult)&&isCurrentFlyby(lastResult)?'<button class="page-button" data-closest>Show closest approach</button>':'')+'</div>';
   let h='';
   const swSum=sweepSummary();
   if(swSum){h+='<div class="chat-result"><strong>'+escapeHtml(swSum.head)+'</strong> '+escapeHtml(swSum.detail)+'</div>';}
@@ -361,7 +362,7 @@ function applyCustomSpeed(){try{const inp=document.querySelector('#speedCustom')
 function initSpeedControl(){try{const stored=loadStoredSpeed();if(stored!=null)speed=stored;const sel=document.querySelector('#speedSelect');if(sel){try{sel.addEventListener('change',function(){try{if(sel.value==='custom'){const inp=document.querySelector('#speedCustom');if(inp){inp.hidden=false;try{inp.focus();inp.select();}catch(e){}}updateSpeedReadout();}else applySpeed(sel.value);}catch(e){}});}catch(e){}}const inp=document.querySelector('#speedCustom');if(inp){const go=function(){try{applyCustomSpeed();}catch(e){}};try{inp.addEventListener('change',go);}catch(e){}try{inp.addEventListener('keydown',function(ev){try{if(ev&&(ev.key==='Enter'||ev.keyCode===13)){ev.preventDefault();go();}}catch(e){}});}catch(e){}}try{syncSpeedUI();}catch(e){}}catch(e){}}
 /* 3D view state. The 2D/3D toggle only flips the view-3d class; view3dOn
    mirrors it so playback code can drive the 3D scene. */
-let view3d=null,view3dOn=false;
+let view3d=null,view3dOn=false,missionScene=null;
 function is3D(){try{const v=document.querySelector('#orbitVisual');return !!(v&&v.classList&&v.classList.contains('view-3d'));}catch(e){return view3dOn;}}
 /* Provenance caption under the Orbital view: which kind of result this is. */
 function metaFromResult(res){try{if(!res||typeof res!=='object')return {origin:'sample',elapsedSecs:null,jobId:null};if(res.mock)return {origin:'sample',elapsedSecs:null,jobId:null};if(res.fromHistory)return {origin:'history',elapsedSecs:null,jobId:null};if(res.fromCache)return {origin:'cache',elapsedSecs:(isFinite(+res.elapsedSeconds)?+res.elapsedSeconds:null),jobId:(res.jobId||null)};return {origin:'live',elapsedSecs:(isFinite(+res.elapsedSeconds)?+res.elapsedSeconds:null),jobId:(res.jobId||null)};}catch(e){return {origin:'sample',elapsedSecs:null,jobId:null};}}
@@ -403,7 +404,7 @@ function ensureView3D(){
      clock:epochTextAt,closest:showEncounter,markerOnly:true
    });}catch(e){view3d=null;return Promise.resolve(null);}
   }
-  try{view3d.setResult(trajPts(),runBodyName());}catch(e){}
+  try{view3d.setResult(trajPts(),runBodyName(),missionScene);}catch(e){}
   try{const svg=document.querySelector('#runOrbit');if(svg)svg.style.display='none';}catch(e){}
   const h=view3d;
   return Promise.resolve(h&&h.ready?h.ready:null).then(function(){return h;}).catch(function(){return h;});
@@ -425,8 +426,8 @@ function showView3D(){
  });
 }
 function showEncounter(){
- if(!lastResult?.flyby)return;
- animPlaying=false;animT=trajPts()[lastResult.flyby.closestIndex].elapsed_secs;
+ if(!Number.isFinite(missionScene?.at))return;
+ animPlaying=false;animT=missionScene.at;
  syncPlayBtn();drawCraft();updateTelemetry();
  if(is3D())view3d?.encounter();
 }
@@ -849,9 +850,10 @@ function epochTextAt(tSecs){try{return epochParts(tSecs).text;}catch(e){return '
 function ensureEpochOverlay(){try{const vis=visEl();if(!vis)return null;let el=null;try{el=vis.querySelector('#epochOverlay');}catch(e){el=null;}if(el)return el;el=document.createElement('div');el.id='epochOverlay';el.style.cssText='position:absolute;left:8px;top:8px;z-index:4;pointer-events:none;font:400 11px ui-monospace,Menlo,Consolas,monospace;color:#ffe14d;text-shadow:0 0 2px #000,0 0 4px #000;white-space:pre;text-align:left;';vis.appendChild(el);return el;}catch(e){return null;}}
 function updateEpochOverlay(tSecs){try{const el=ensureEpochOverlay();if(!el)return;const p=epochParts(tSecs);el.textContent=frameName()+'\n'+p.text+(p.isDefault?' (default epoch)':'');el.style.display=is3D()?'':'none';}catch(e){}}
 function applyRunTitles(body){
- try{document.querySelectorAll('.breadcrumbs b').forEach(el=>{el.textContent=body+' orbit';});}catch(e){}
- try{const h=document.querySelector('.welcome-row h1');if(h)h.innerHTML=escapeHtml(body)+' in <span>Motion</span>';const lead=document.querySelector('.welcome-row p');if(lead)lead.textContent='Live results: a spacecraft path around '+body+'.';}catch(e){}
- try{const sub=document.querySelector('.card-subtitle');if(sub)sub.textContent=(lastResult?.mode==='demo'?'Demo result':'Trajectory')+' · spacecraft around '+body;}catch(e){}
+ const title=MissionView.title(body,missionScene,lastResult);
+ try{document.querySelectorAll('.breadcrumbs b').forEach(el=>{el.textContent=title;});}catch(e){}
+ try{const h=document.querySelector('.welcome-row h1');if(h)h.innerHTML=(missionScene||lastResult?.transfer||lastResult?.flyby)?escapeHtml(title):escapeHtml(body)+' in <span>Motion</span>';const lead=document.querySelector('.welcome-row p');if(lead)lead.textContent=(missionScene||lastResult?.transfer||lastResult?.flyby)?title:'Live results: a spacecraft path around '+body+'.';}catch(e){}
+ try{const sub=document.querySelector('.card-subtitle');if(sub)sub.textContent=(missionScene||lastResult?.transfer||lastResult?.flyby)?title+' · '+frameName():(lastResult?.mode==='demo'?'Demo result':'Trajectory')+' · spacecraft around '+body;}catch(e){}
  try{
   const chips=document.querySelectorAll('.suggestion');
   const defs=[['What keeps the spacecraft in orbit around '+body+'?','What keeps the spacecraft in orbit around '+body+'?'],['What if the spacecraft moved twice as fast?','What would happen if the spacecraft around '+body+' moved twice as fast?'],['How does eccentricity change the orbit?','How does orbital eccentricity change the path around '+body+'?']];
@@ -900,7 +902,8 @@ function renderRealRun(){
  const exp=lastResult.experiment||{},els=(exp.initialOrbit&&exp.initialOrbit.elements)||{};
  const aKm=smaForDisplay(exp,pts);
  runBodyR=info.radiusKm;runStats=trajectoryStats(pts,runBodyR);
- runFit=fitOrbit(pts,300,200,16);
+ missionScene=MissionView.describe(lastResult);
+ runFit=fitOrbit(pts,300,200,16,missionScene);
  applyRunTitles(body);
  try{lastRunMeta=metaFromResult(lastResult);}catch(e){lastRunMeta=null;}
  try{vis.dataset.spacecraftName=spacecraftName();vis.dataset.bodyName=body;vis.dataset.epochValue=(((lastResult.experiment||{}).epoch||{}).value||'');}catch(e){}
@@ -913,40 +916,49 @@ function renderRealRun(){
   const NS='http://www.w3.org/2000/svg';
   const svg=document.createElementNS(NS,'svg');
   svg.id='runOrbit';svg.setAttribute('viewBox','0 0 300 200');svg.setAttribute('preserveAspectRatio','xMidYMid meet');
-  svg.setAttribute('role','img');svg.setAttribute('aria-label','Spacecraft trajectory around '+body);
+  svg.setAttribute('role','img');svg.setAttribute('aria-label',MissionView.title(body,missionScene,lastResult)+' · XY projection');
   svg.style.cssText='position:absolute;inset:0;width:100%;height:100%;';
-  const discR=Math.max(5,Math.min(30,(Math.min(300,200)/2-16)*(info.radiusKm&&runFit.maxR?info.radiusKm/runFit.maxR:0)||6));
-  const halo=document.createElementNS(NS,'circle');
-  halo.setAttribute('cx',runFit.cx);halo.setAttribute('cy',runFit.cy);halo.setAttribute('r',discR+5);halo.setAttribute('fill','none');halo.setAttribute('stroke',info.hi);halo.setAttribute('stroke-opacity','0.25');halo.setAttribute('stroke-width','1.5');
+  const discR=MissionView.discRadius(info.radiusKm,runFit.scale);
   const disc=document.createElementNS(NS,'circle');
   disc.setAttribute('cx',runFit.cx);disc.setAttribute('cy',runFit.cy);disc.setAttribute('r',discR);disc.setAttribute('fill',info.color);disc.setAttribute('fill-opacity','0.9');
-  svg.appendChild(halo);svg.appendChild(disc);
-  if(lastResult.beta)disc.setAttribute('r',info.radiusKm*runFit.scale);
+  svg.appendChild(disc);
+  const note=document.createElementNS(NS,'text');
+  note.setAttribute('x','10');note.setAttribute('y','12');note.setAttribute('fill','#b5d8ef');
+  note.setAttribute('font-size','5');
+  note.textContent='XY projection · '+(missionScene?'Body markers enlarged':'Disc to scale')+' · Craft enlarged';
+  svg.appendChild(note);
   if(runFit.line.length>1){
    const pl=document.createElementNS(NS,'polyline');
    pl.setAttribute('points',runFit.line.map(q=>q[0].toFixed(1)+','+q[1].toFixed(1)).join(' '));
    pl.setAttribute('fill','none');pl.setAttribute('stroke','#6faaff');pl.setAttribute('stroke-width','1.5');
    svg.appendChild(pl);
-   if(lastResult.flyby){
-     const path=document.createElementNS(NS,'polyline');
-     path.id='moonTrack';
-     path.setAttribute('points',pts.map(p=>[runFit.cx+p.moon[0]*runFit.scale,runFit.cy-p.moon[1]*runFit.scale].join(',')).join(' '));
-     path.setAttribute('fill','none');path.setAttribute('stroke','#efcd88');
-     path.setAttribute('stroke-width','1');path.setAttribute('stroke-dasharray','3 3');
-     svg.appendChild(path);
-     const marker=document.createElementNS(NS,'g');
-     marker.id='movingMoon';
-     const moon=document.createElementNS(NS,'circle');
-     moon.setAttribute('r','2.5');moon.setAttribute('fill','#efcd88');
-     marker.appendChild(moon);
-     const label=document.createElementNS(NS,'text');
-     label.setAttribute('x','5');label.setAttribute('y','-4');label.setAttribute('fill','#efcd88');
-     label.setAttribute('font-size','6');label.textContent='Moon';
-     marker.appendChild(label);svg.appendChild(marker);
-     const earth=document.createElementNS(NS,'text');
-     earth.setAttribute('x',runFit.cx-21);earth.setAttribute('y',runFit.cy+12);
-     earth.setAttribute('fill','#a8d7ff');earth.setAttribute('font-size','6');earth.textContent='Earth';
-     svg.appendChild(earth);
+   if(missionScene){
+     // Keep the original dashed lunar track. Never infer a track from
+     // a nominal distance or from ephemerides for a different mission.
+     if(missionScene.name==='Moon'){
+       const path=document.createElementNS(NS,'polyline');
+       path.id='moonTrack';
+       path.setAttribute('points',pts.map(p=>{
+         const [x,y]=p[missionScene.key];
+         return [runFit.cx+x*runFit.scale,runFit.cy-y*runFit.scale].join(',');
+       }).join(' '));
+       path.setAttribute('fill','none');path.setAttribute('stroke','#efcd88');
+       path.setAttribute('stroke-width','1');path.setAttribute('stroke-dasharray','3 3');
+       svg.appendChild(path);
+     }
+     function marker(id,name,colour,dy){
+       const group=document.createElementNS(NS,'g');group.id=id;
+       const dot=document.createElementNS(NS,'circle');
+       dot.setAttribute('r','2.5');dot.setAttribute('fill',colour);
+       const label=document.createElementNS(NS,'text');
+       label.setAttribute('y',dy);label.setAttribute('fill',colour);
+       label.setAttribute('font-size','6');label.textContent=name;
+       group.append(dot,label);svg.appendChild(group);
+     }
+     marker('movingTarget',missionScene.name,'#ffda8e',-5);
+     marker('movingEarth','Earth','#91d8ff',-5);
+     if(body==='Sun')marker('movingSun','Sun','#ffb95f',8);
+
    }
    if(lastResult.control?.trajectory?.points){
      const ref=document.createElementNS(NS,'polyline');
@@ -965,6 +977,10 @@ function renderRealRun(){
   const craft=document.createElementNS(NS,'circle');
   craft.id='runCraft';craft.setAttribute('r','3');craft.setAttribute('fill','#ffffff');craft.setAttribute('stroke','#6faaff');craft.setAttribute('stroke-width','1.5');
   svg.appendChild(craft);
+  const craftName=document.createElementNS(NS,'text');
+  craftName.id='craftName';craftName.setAttribute('fill','#e0f6ff');
+  craftName.setAttribute('font-size','5');craftName.setAttribute('text-anchor','middle');
+  craftName.textContent=spacecraftName().slice(0,24);svg.appendChild(craftName);
   vis.appendChild(svg);
  }
  try{const cap=document.querySelector('.visual-caption span:not(.caption-dot)');if(cap)cap.textContent=body.toUpperCase();}catch(e){}
@@ -983,17 +999,23 @@ function drawCraft(){
   const a=pts[i],b=pts[Math.min(i+1,pts.length-1)];
   const t0=(+a.elapsed_secs)||0,t1=(+b.elapsed_secs)||0;
   const f=(t1>t0)?Math.max(0,Math.min(1,(t-t0)/(t1-t0))):0;
-  const x=(+a.x_km||0)+(((+b.x_km||0)-(+a.x_km||0))*f),y=(+a.y_km||0)+(((+b.y_km||0)-(+a.y_km||0))*f);
+  const sample=missionScene&&MissionView.sample(missionScene,a,b,f);
+  const [x,y,z]=sample?sample.craft:['x_km','y_km','z_km'].map(k=>(+a[k]||0)+((+b[k]||0)-(+a[k]||0))*f);
   const vx=(+a.vx_km_s||0)+(((+b.vx_km_s||0)-(+a.vx_km_s||0))*f),vy=(+a.vy_km_s||0)+(((+b.vy_km_s||0)-(+a.vy_km_s||0))*f),vz=(+a.vz_km_s||0)+(((+b.vz_km_s||0)-(+a.vz_km_s||0))*f);
   const craft=svg.querySelector('#runCraft');
   if(craft){craft.setAttribute('cx',(runFit.cx+x*runFit.scale).toFixed(1));craft.setAttribute('cy',(runFit.cy-y*runFit.scale).toFixed(1));}
-  const moon=svg.querySelector('#movingMoon');
-  if(moon){
-    const mx=a.moon[0]+(b.moon[0]-a.moon[0])*f,my=a.moon[1]+(b.moon[1]-a.moon[1])*f;
-    moon.setAttribute('transform','translate('+(runFit.cx+mx*runFit.scale)+' '+(runFit.cy-my*runFit.scale)+')');
+  svg.querySelector('#craftName')?.setAttribute('transform','translate('+(runFit.cx+x*runFit.scale)+' '+(runFit.cy-y*runFit.scale+10)+')');
+  if(sample){
+    if(missionScene.center==='Sun'){
+      svg.querySelector('#movingEarth text').setAttribute('y',sample.earth[1]<0?9:-5);
+      svg.querySelector('#movingSun text').setAttribute('y',sample.earth[1]<0?-5:9);
+    }
+    for(const key of ['Target','Earth','Sun']){
+      const pos=sample[key.toLowerCase()];
+      svg.querySelector('#moving'+key)?.setAttribute('transform','translate('+(runFit.cx+pos[0]*runFit.scale)+' '+(runFit.cy-pos[1]*runFit.scale)+')');
+    }
   }
-  const z=(+a.z_km||0)+((+b.z_km||0)-(+a.z_km||0))*f;
-  const r=(lastResult?.transfer||lastResult?.flyby)?Math.hypot(x,y,z):Math.hypot(x,y);
+  const r=Math.hypot(x,y,z);
   curAlt=(r>0&&runBodyR>0)?(r-runBodyR):(pointAltKm(a,runBodyR));
   const v=Math.sqrt(vx*vx+vy*vy+vz*vz);curSpeed=isFinite(v)?v:pointSpeedKms(a);
   const cap=document.querySelector('#captionSpeed');if(cap)cap.textContent=(curSpeed==null?'n/a':fmt1(curSpeed)+' km/s');
@@ -1544,7 +1566,7 @@ function showAppPage(page){const isMission=page==='missions',config=pageData[pag
 document.querySelectorAll('.nav-item').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();showAppPage(a.getAttribute('href').slice(1))}));
 secondaryPage.addEventListener('click',e=>{const action=e.target.closest('[data-action]')?.dataset.action;if(action==='missions')showAppPage('missions');else if(action==='mars'){if(window.openLibraryMission)window.openLibraryMission('Mars Flyby');else showToast('Library is not available yet');}else if(action==='learn')showAppPage('learn')});
 panel.addEventListener('click',e=>{
-  if(e.target.closest('[data-closest]') && lastResult?.flyby){
+  if(e.target.closest('[data-closest]') && missionScene){
     showEncounter();return;
   }
   if(handleCopyClick(e))return;if(e.target.closest&&e.target.closest('[data-echo-edit]')){const b=e.target.closest('[data-echo-edit]');if(fillInputFromEntry(b.getAttribute('data-echo-edit')))return;}if(e.target.closest&&e.target.closest('[data-mass-default]')){applyMassDefault();return;}if(e.target.closest&&e.target.closest('[data-open-gmat]')){openInGmat();return;}const sug=e.target.closest('.suggestion');if(sug&&sug.dataset.prompt){renderTab('Chat');runScenario(sug.dataset.prompt);return;}const tab=e.target.closest('[data-tab]');if(tab)renderTab(tab.dataset.tab);if(e.target.closest('#resultsExport'))exportCSV();if(e.target.closest('[data-export]')){const b=e.target.closest('[data-export]');downloadExport(b.getAttribute('data-export'));return;}if(e.target.closest('[data-sweep-template]')){toggleSweepForm();return;}if(e.target.closest('[data-sweep-run]')){runSweepFromForm();return;}if(e.target.closest('[data-sweep-start]')){try{const pv=(document.querySelector('#sweepFormParam')||{}).value||'altitude';const vv=(document.querySelector('#sweepFormValues')||{}).value||'';const dv=(document.querySelector('#sweepFormDur')||{}).value||'';const bv=(document.querySelector('#sweepFormBase')||{}).value||'';runSweepFormValues(pv,vv,dv,bv);}catch(e2){}return;}if(e.target.closest('[data-followup-run]')){runFollowupFromForm();return;}});

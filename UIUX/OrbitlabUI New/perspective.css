@@ -20,10 +20,10 @@
 .obBody,.obMoon,.obCraft{margin-top:17px;font-weight:600}
 .obBody{margin-left:-24px}
 .obMoon{margin-top:-18px}
-.obCraft.behind:before{border-style:dashed;box-shadow:none}
+
 .observer .obPick input{margin:0 5px}
-.obMark,.obCraft:before{border-radius:100%;width:14px;height:14px;border:2px solid #8bffdf;box-shadow:0 0 0 2px #042034,0 0 12px #5bfed9}
-.obCraft:before{content:'';position:absolute;top:-15px;left:50%;transform:translateX(-50%);width:5px;height:5px}
+.obMark{border-radius:100%;width:14px;height:14px;border:2px solid #8bffdf;box-shadow:0 0 0 2px #042034,0 0 12px #5bfed9}
+
 
 .observer .obCustomise,.observer .obEditor{position:absolute;right:9px;pointer-events:auto;border:1px solid #83dacc80}
 .observer .obCustomise{bottom:44px;background:#122e40}
@@ -40,3 +40,37 @@
 .observer .obName{position:absolute;bottom:49px;left:50%;transform:translateX(-50%);max-width:52%;overflow-wrap:anywhere;background:#081725cc;color:#caf6ff;border-radius:6px;padding:3px 7px;font-weight:600}
 .obName:empty{display:none}
 .observer:has(.obEditor:not([hidden])) .obCustomise{visibility:hidden}
+
+.obEarth,.obMoon,.obBody,.obCraft {
+  position:absolute;transform:translate(-50%,-50%);margin:0;
+  font:600 12px/1.4 system-ui;white-space:nowrap;
+  text-shadow:0 1px 3px #000,0 0 4px #000;
+}
+.obCraft svg {display:block;width:31px;height:31px;filter:drop-shadow(0 1px 2px #000)}
+.obCraft span {position:absolute;left:50%;top:100%;transform:translateX(-50%);background:#03101dcc;padding:1px 5px;border-radius:4px}
+.obCraft.behind svg {opacity:.55}
+.obEarth,.obMoon,.obBody {margin-top:-20px;color:var(--dot,#ffcc84)}
+.obEarth {--dot:#8fd4ff;margin-top:-28px}
+.obMoon {--dot:#ffe4af}
+.obBody {margin-top:21px}
+.observer.map :is(.obEarth,.obMoon,.obBody)::after {
+  content:'';position:absolute;top:calc(50% + 20px);left:50%;transform:translate(-50%,-50%);
+  width:8px;height:8px;border-radius:50%;background:currentColor;box-shadow:0 0 8px currentColor
+}
+.observer.map .obEarth::after {top:calc(50% + 28px)}
+.observer.map .obBody::after {top:calc(50% - 21px)}
+.observer .obTime{pointer-events:none}
+.observer .obBar,.observer .obOrigins,.observer .obLook,.observer .obTime {z-index:2}
+
+.observer.map.solar .obBody::after {
+  width:21px;height:21px;
+  background:radial-gradient(circle at 40% 45%,#fffbe5,#ffe188 40%,#ff9b27 85%);
+  box-shadow:0 0 9px #ffb441,0 0 25px #ff8613aa,0 0 45px #ff701366
+}
+.observer.map.solar .obBody {margin-top:26px}
+.observer.map.solar .obBody::after {top:calc(50% - 26px)}
+
+.observer.map.earth-below .obEarth {margin-top:21px}
+.observer.map.earth-below .obEarth::after {top:calc(50% - 21px)}
+.observer.map.earth-below .obBody {margin-top:-26px}
+.observer.map.earth-below .obBody::after {top:calc(50% + 26px)}

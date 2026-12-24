@@ -70,7 +70,9 @@ def trajectory_sanity_warnings(full_points, body_radius_km, central_body=""):
         body_r = float(body_radius_km)
     except (TypeError, ValueError):
         body_r = 0.0
-    if body_r > 0 and max_r > 20.0 * body_r:
+    # A planet-relative heuristic in solar radii would flag even Mercury.
+    # Keep the independent eccentricity/escape check for every central body.
+    if central_body != "Sun" and body_r > 0 and max_r > 20.0 * body_r:
         notes.append(
             "post-run sanity: the trajectory reaches %.0f km from %s (body "
             "radius %.0f km), leaving the central body's reasonable region." % (

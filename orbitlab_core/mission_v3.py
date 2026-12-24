@@ -85,6 +85,7 @@ def parse(text):
     preset=bool(re.search(r'\bpreset\b',t))
     dates=re.findall(r'\b\d{4}-\d\d-\d\d\b',t)
     if len(dates)>1 or (dates and dates[0]!=DATES[b]) or (not dates and not preset):return ask('departure')
+    t=re.sub(r'\bearth-to-(?=[a-z])','earth to ',t)
     # Accept only reviewed sentence constituents. No numeric or negative leftovers.
     dest=r'(?:the )?'+('(?:moon|lunar)' if b=='Moon' else b.lower())
     routes=[r'(?:from )?earth(?: orbit)? to '+dest+r' (?:flyby|encounter)',
@@ -92,10 +93,13 @@ def parse(text):
             r'(?:a )?'+dest+r' (?:flyby|encounter) from earth(?: orbit)?',
             r'from earth(?: orbit)? (?:fly past|fly by|encounter) '+dest,
             r'from earth(?: orbit)? to '+dest+r' for a flyby']
-    t=re.sub(r'^(?:please )?(?:(?:run|show|simulate|model|plan|plot|use|try|trace|calculate|send|give me|can you simulate) )?(?:the |a )?(?:verified |reviewed )?(?:preset )?(?:probe |spacecraft )?','',t)
+    t=re.sub(r'^(?:please )?(?:(?:run|show|simulate|model|plan|plot|use|try|trace|calculate|send|give me|can you simulate) )?(?:the |an |a )?(?:verified |reviewed )?(?:preset )?(?:probe |spacecraft )?','',t)
     route=re.match('(?:'+'|'.join(routes)+r')\b',t)
     if not route:return ask('constraints')
     rest=t[route.end():].strip(' ,;')
+    # Split a continuous date / mass / parking phrase without discarding qualifiers.
+    rest=re.sub(r'(?<=\d) (?=with (?:a )?\d)',', ',rest)
+    rest=re.sub(r'(?<=\w) (?=from (?:a )?\d+ ?(?:km|m)\b)',', ',rest)
     mass=parking=None
     report='summary'
     for part in re.split(r'[,;]\s*',rest):
@@ -103,7 +107,7 @@ def parse(text):
         if re.fullmatch(r'(?:(?:on|depart|departing|launch|leave earth|departure|depart on) )?\d{4}-\d\d-\d\d(?: 00:00 utc| utc)?',part):continue
         m=re.fullmatch(r'(?:with |mass |dry mass |with a |use |spacecraft mass )?(\d+(?:\.\d+)?(?:e\+?\d+)?) ?(kg|g)(?: dry mass| probe| spacecraft| satellite)?',part)
         if m and not mass:mass=dict(value=float(m[1]),unit=m[2]);continue
-        m=re.fullmatch(r'(?:from |parking |start at |from a )?(\d+) ?(km|m)(?: circular)? (?:parking orbit|earth orbit|parking altitude)',part)
+        m=re.fullmatch(r'(?:from |parking |start at |from a )?(\d+) ?(km|m)(?: circular)? (?:earth parking orbit|parking orbit|earth orbit|parking altitude)',part)
         if m and not parking:parking=dict(value=float(m[1]),unit=m[2]);continue
         m=re.fullmatch(r'(?:show|report|give|find|measure) (?:the )?(?:closest approach |relative |flyby )?(time|speed|distance|altitude)',part)
         if m and report=='summary':report=m[1];continue

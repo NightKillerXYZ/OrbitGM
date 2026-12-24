@@ -9,7 +9,7 @@
 'use strict';
 var BODY_RADII_KM={Earth:6378.137,Moon:1737.4,Mars:3396.2,Mercury:2439.7,Venus:6051.8,Jupiter:71492,Sun:695700,Saturn:60268,Uranus:25559,Neptune:24764};
 var BODY_COLORS={Earth:0x4d8dff,Moon:0x9aa3b2,Mars:0xd4694e,Mercury:0x9c8d7d,Venus:0xe0a05e,Jupiter:0xd8b083,Sun:0xffb14e,Saturn:0xe3cf9d,Uranus:0x9fd8dd,Neptune:0x4d7dd1};
-var TRACK_COLOR=0xff0000;
+var TRACK_COLOR=0x55d9ff;
 var LABEL_FRAC=0.04; /* label sprites are rescaled every frame to this fraction of camera distance (screen-fixed text) */
 /* Texture alignment. Verified against the vendored three.js r160 SphereGeometry
    source (x = -r*cos(u*2PI)*sinT, y = r*cosT, z = r*sin(u*2PI)*sinT, uv = (u,1-v)):
@@ -339,7 +339,7 @@ function bodySpinDeg(body,tSecs){try{
  var t=+tSecs;if(!isFinite(t))return null;
  return norm360(360*t/(+p*3600));
 }catch(e){return null;}}
-var FAINT_OPACITY=0.22;
+var FAINT_OPACITY=0.4;
 var MAX_LINE_POINTS=5000;
 var STAR_COUNT=400;
 /* Body-axes overlay choice remembered for the page session (null = never
@@ -564,6 +564,7 @@ function makeProceduralGlobe(THREE,body){
   g.putImageData(img,0,0);
   var tex=new THREE.CanvasTexture(cv);
   try{if(THREE.SRGBColorSpace!=null)tex.colorSpace=THREE.SRGBColorSpace;}catch(e){}
+  if(body==="Sun")return new THREE.MeshBasicMaterial({map:tex});
   return new THREE.MeshStandardMaterial({map:tex,roughness:0.95,metalness:0});
  }catch(e){return null;}
 }
@@ -640,6 +641,7 @@ async function bodyMaterial(THREE,body){
   return new THREE.MeshStandardMaterial({map:tex,roughness:0.95,metalness:0});
  }catch(e){
   try{
+   if(body==="Sun")return new THREE.MeshBasicMaterial({color:0xffc456});
    var proc=(typeof makeProceduralGlobe==="function")?makeProceduralGlobe(THREE,body):null;
    if(proc)return proc;
   }catch(ee){}
@@ -938,8 +940,47 @@ function frameCamera(){
    if(!S.camera||!S.controls||!(S.maxR>0))return;
    var fitR=(S.fitR>0)?S.fitR:S.maxR;
    var dist=fitR*3.0;
+   const wide=S.mission||S.body==='Sun';
+   if(wide)dist=fitR*3.25/Math.min(1,S.camera.aspect);
+   // Frame the actual projected track and all moving centres, including
+   // the origin. For one-sided arcs, use the long viewport dimension.
+   if(wide&&S.world&&S.tele.length){
+     const T=S.THREE, vec=()=>new T.Vector3();
+     const world=p=>S.world.localToWorld(vec().fromArray(p));
+     const end=world(S.tele.at(-1));
+     const side=new T.Vector3(end.x,end.y,0);
+     if(!side.lengthSq())side.set(1,0,0);
+     side.normalize();
+     const eye=new T.Vector3(side.y*.25,-side.x*.25,1).normalize();
+     const up=vec().crossVectors(eye,side);
+     const points=[vec(),...S.tele.map(world)];
+     if(S.mission)for(const row of S.rows){
+       points.push(world(row[S.mission.key]));
+       if(S.body==='Sun')points.push(world(row.earthState));
+     }
+     const middle=axis=>{
+       let low=0,high=0;
+       for(const p of points){const n=p.dot(axis);low=Math.min(low,n);high=Math.max(high,n);}
+       return axis.clone().multiplyScalar((low+high)/2);
+     };
+     const target=middle(side).add(middle(up)).add(middle(eye));
+     const slope=Math.tan(S.camera.fov*Math.PI/360);
+     dist=fitR*.32;
+     for(const p of points){
+       const delta=p.sub(target);
+       const span=Math.max(Math.abs(delta.dot(side))/S.camera.aspect,Math.abs(delta.dot(up)));
+       dist=Math.max(dist,delta.dot(eye)+span/(slope*.68));
+     }
+     S.camera.up.set(0,0,1);
+     S.camera.position.copy(target).addScaledVector(eye,dist);
+     S.camera.near=dist/10000;S.camera.far=fitR*100;
+     S.camera.updateProjectionMatrix();
+     S.controls.target.copy(target);S.controls.update();
+     return;
+   }
    if(S.camera.up&&S.camera.up.set)S.camera.up.set(0,0,1);
-   S.camera.position.set(dist*0.68,-dist*0.68,dist*0.22);
+   if(wide)S.camera.position.set(0,-dist*.38,dist*.925);
+   else S.camera.position.set(dist*0.68,-dist*0.68,dist*0.22);
    S.camera.near=Math.max(dist/1000,fitR*0.001);
    S.camera.far=Math.max(dist*100,S.maxR*2);
    S.camera.updateProjectionMatrix();
@@ -1100,6 +1141,7 @@ function refreshViewNote(){
    var sun=new THREE.DirectionalLight(0xffffff,1.3);
    sun.position.set(1,0.6,0.8);
    S.scene.add(sun);
+   S.studioLight=sun;
    S.controls=new S.Orbit(S.camera,cv);
    S.controls.enableDamping=true;
    S.controls.dampingFactor=0.08;
@@ -1146,7 +1188,10 @@ function refreshViewNote(){
   S.leavesView=leavesViewFor(maxR,R);
   try{S.fitR=fitRadiusFor(Math.max(maxR,visualOuterKm(body,R)),R);}
   catch(e){S.fitR=fitRadiusFor(maxR,R);}
-  if(S.rows.some(p=>p.moon)){S.fitR=maxR;S.leavesView=false;}
+  if(S.mission||body==='Sun'){
+   S.fitR=MissionView.extent(S.rows,S.mission,maxR);
+   S.leavesView=false;
+  }
   try{var _ln=(container&&container.querySelector)?container.querySelector('#view3dLeavesNote'):null;if(_ln&&_ln.style)_ln.style.display=S.leavesView?'':'none';}catch(e){}
   var idx=[];
   for(var k=0;k<pts.length;k++)idx.push(k);
@@ -1155,6 +1200,12 @@ function refreshViewNote(){
   for(var j=0;j<keep.length;j++){S.line.push(pts[keep[j]]);S.times.push(S.lineTimes[keep[j]]);}
   var world=new THREE.Group();
   S.world=world;
+  // Direction is physical where the Sun's state is reported. Illumination
+  // intensity is illustrative so a distant giant remains legible.
+  const solar=body==='Sun'||!!S.rows[0]?.sunState;
+  S.studioLight.visible=!solar;
+  S.sunlight=solar?new THREE.PointLight(0xfff4e1,2.3,0,0):null;
+  if(S.sunlight)world.add(S.sunlight);
   try{S.scene.add(world);}catch(e){}
   try{ /* stars: screen-fixed (follow the camera, constant pixel size) */
    var sn=STAR_COUNT,sr=Math.max(maxR*10,1);
@@ -1206,10 +1257,6 @@ function refreshViewNote(){
         }catch(e12){}
         try{world.add(S.bodyTilt);}catch(e2){world.add(S.bodyMesh);S.bodyTilt=null;}
        }catch(e3){S.bodyTilt=null;}
-      try{
-       var lbl=makeTextSprite(THREE,S.bodyName||body||'body','#00FF00',Math.max(maxR*0.04,0.001));
-       if(lbl){lbl.position.set(R*1.25,R*0.15,0);world.add(lbl);S.bodyLabel=lbl;S.labels.push(lbl);}
-      }catch(e){}
      }
      try{applyProgress();}catch(e){}
      try{render();}catch(e){}
@@ -1240,15 +1287,7 @@ function refreshViewNote(){
     try{world.add(S.single);}catch(e){}
    }
   }catch(e){}
-  try{ /* spacecraft marker + red name label */
-   var cr=Math.max(maxR*0.02,R*0.02);
-   S.craft=new THREE.Mesh(new THREE.SphereGeometry(cr,16,12),new THREE.MeshBasicMaterial({color:0xffffff}));
-   world.add(S.craft);
-   try{
-    var cl=makeTextSprite(THREE,S.spacecraftName||'Spacecraft','#FF0000',Math.max(maxR*0.035,0.001));
-    if(cl){cl.position.set(cr*3,cr*3,0);world.add(cl);S.craftLabel=cl;S.labels.push(cl);}
-   }catch(e){}
-  }catch(e){}
+  // The observer projects an accessible, constant-size satellite glyph.
   try{ /* X/Y/Z axes sized to 1.5x max orbit radius, with arrowheads + labels */
    var A=1.5*maxR;
    var axes=[['X',0xff0000,[1,0,0]],['Y',0x00ff00,[0,1,0]],['Z',0x4d8dff,[0,0,1]]];
@@ -1269,7 +1308,8 @@ function refreshViewNote(){
   try{frameCamera();}catch(e){}
   try{syncAxesUI();applyAxisVisibility();}catch(e){}
   try{applyEclipticView();}catch(e){}
-  if(deps?.clock&&S.tele.length&&S.controls)S.observer=createObserver(S,container,deps,render,bodyMaterial,R);
+  if(S.mission||body==='Sun')frameCamera();
+  if(deps?.clock&&S.tele.length&&S.controls)S.observer=createObserver(S,container,deps,render,bodyMaterial,R,{bodyPoleQuat,bodyColorHex,bodyRadiusKm,makeRingMesh,visualOuterKm});
   try{applyProgress();}catch(e){}
   try{tryLoadModel();}catch(e){}
   return Promise.resolve();
@@ -1407,7 +1447,8 @@ function refreshViewNote(){
    S.renderer.render(S.scene,S.camera);
   }catch(e){}
  }
- function setResult(telemetry,centralBody){
+ function setResult(telemetry,centralBody,mission){
+  S.mission=mission||null;
   try{
    S.tele=[];S.rows=[];
    if(Array.isArray(telemetry)){

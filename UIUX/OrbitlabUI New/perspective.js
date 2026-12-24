@@ -1,22 +1,23 @@
 // Coordinates in mission km. Apply the viewer's frame rotation only at the render boundary.
-function createObserver(S,container,deps,render,material,R){
+function createObserver(S,container,deps,render,material,R,{bodyPoleQuat,bodyColorHex,bodyRadiusKm,makeRingMesh,visualOuterKm}){
  const {THREE:T,camera:cam,world,canvasEl:canvas,controls,tele,lineTimes:times}=S;
- const vec=()=>new T.Vector3(), origin=vec(), craft=vec(), moon=vec();
- const lunar=S.rows.length===tele.length && S.rows.every(p=>Array.isArray(p.moon)&&p.moon.length>=3&&p.moon.slice(0,3).every(Number.isFinite));
+ const vec=()=>new T.Vector3(), origin=vec(), craft=vec(), destination=vec();
+ const scene=S.mission, paired=!!scene, targetName=scene?.name, targetR=scene?.radius;
+ const earth=vec(), heliocentric=scene?.center==='Sun';
  const toScene=p=>world.localToWorld(p.clone()), local=p=>world.worldToLocal(p.clone());
  const root=document.createElement('div');
  root.className='observer';
  root.innerHTML=`<div class="obBar"><button data-mode="overview">Overview</button><button data-mode="pick">Perspective</button><button data-mode="follow" title="Follow spacecraft">Follow</button>
- ${lunar&&deps.closest?'<button data-nearest title="Show closest approach">Closest approach</button>':''}<button data-options title="Overview options" aria-label="Overview options">⚙</button></div>
+ ${paired&&deps.closest?'<button data-nearest title="Show closest approach">Closest approach</button>':''}<button data-options title="Overview options" aria-label="Overview options">⚙</button></div>
  <div class="obOrigins" role="group" aria-label="Perspective origin">
  <button data-from="follow">From spacecraft</button>
  <button data-from="chase">Chase spacecraft</button>
  <button data-from="body"></button>
- ${lunar?'<button data-from="luna">From Moon</button>':''}
+ ${paired?'<button data-from="secondary">From destination</button>':''}
  <button data-from="pick">From a point in space</button></div>
  <div class="obChase"></div><div class="obPick"><span>Click anywhere · 100% is the plane through the view centre</span>
  <div>Nearer <input aria-label="Observer depth" type="range" min="5" max="200" value="100"> Farther <output></output> <button data-enter disabled>Enter</button></div></div>
- <div class="obLook"><label>Look at <select><option value="planet"></option>${lunar?'<option value="moon">Moon</option>':''}<option value="craft">Spacecraft</option><option value="horizon">Forward horizon</option><option value="manual">Free look</option></select></label> · Drag to look around</div>
+ <div class="obLook"><label>Look at <select><option value="planet"></option>${paired?'<option value="destination">Destination</option>':''}<option value="craft">Spacecraft</option><option value="horizon">Forward horizon</option><option value="manual">Free look</option></select></label> · Drag to look around</div>
  <button class="obCustomise" aria-expanded="false" hidden>Customise spacecraft</button>
  <form class="obEditor" hidden>
  <fieldset><legend>Spacecraft appearance</legend>
@@ -26,7 +27,12 @@ function createObserver(S,container,deps,render,material,R){
  <small>Appearance only — does not change the simulation.</small>
  <div class="obFeedback" role="status"></div>
  <div><button type="button" data-reset>Reset</button> <button type="button" data-cancel>Cancel</button> <button type="submit">Apply</button></div>
- </fieldset></form><div class="obName" hidden></div><div class="obTime"></div><div class="obMark"></div><div class="obBody"></div><div class="obMoon">Moon</div><div class="obCraft">Spacecraft</div>`;
+ </fieldset></form><div class="obName" hidden></div><div class="obTime"></div><div class="obMark"></div><div class="obBody"></div><div class="obMoon"></div><div class="obEarth">Earth</div><div class="obCraft">
+ <svg viewBox="-18 -18 36 36" aria-hidden="true"><g transform="rotate(-32)" stroke="#e4f6ff" stroke-width="1.2">
+ <path d="M-15 0H15"/><path fill="#1777bb" d="M-16 -5H-7V5H-16Z M7 -5H16V5H7Z"/>
+ <path d="M-12 -5V5M12 -5V5M-16 0H-7M7 0H16M0 -4V-10"/>
+ <rect x="-4" y="-5" width="8" height="10" rx="1" fill="#ffc069"/>
+ <path fill="#efffff" d="M-5 -12Q0 -4 5 -12Z"/></g></svg><span></span></div>`;
  container.append(root);
  const $=s=>root.querySelector(s), look=$('select'), depth=$('input'), enter=$('[data-enter]');
  const bodyName=S.body==='Luna'?'Moon':S.body;
@@ -36,25 +42,51 @@ function createObserver(S,container,deps,render,material,R){
  const tangent=vec();
  let mode='overview',t=0,point=null,ray=null,base=0,saved=null,down=null,dead=false;
  const hidden=new Map(), events=new AbortController();
- let globe;
- if(lunar){
-   globe=new T.Mesh(new T.SphereGeometry(1737.4,64,40),new T.MeshStandardMaterial({color:0xbdbbbc}));
-   world.add(globe);
-   material(T,'Moon').then(m=>{
+ // Secondary meshes keep physical radii. Overview markers are screen-space only.
+ function makeBody(name,radius){
+   const group=new T.Group();
+   const tilt=bodyPoleQuat(name);
+   group.quaternion.set(tilt.x,tilt.y,tilt.z,tilt.w);
+   const mesh=new T.Mesh(new T.SphereGeometry(radius,96,64),
+                         new T.MeshStandardMaterial({color:bodyColorHex(name)}));
+   group.add(mesh);
+   const ring=makeRingMesh(T,name);
+   if(ring)group.add(ring);
+   world.add(group);
+   material(T,name).then(m=>{
      if(!m)return;
      if(dead){m.map?.dispose();m.dispose();return;}
-     globe.material.dispose();globe.material=m;render();
+     mesh.material.dispose();mesh.material=m;render();
    });
+   return group;
  }
- const isOrigin=m=>['free','follow','body','luna','chase'].includes(m);
+ // In encounter view subtract the simultaneous target state at every
+ // sample. Translating this curve to today's planet avoids superimposing
+ // a heliocentric arc from another date on the planet at encounter.
+ let relativeLine=null;
+ if(heliocentric){
+   const path=tele.map((p,i)=>vec().fromArray(p).sub(vec().fromArray(S.rows[i].targetState)));
+   relativeLine=new T.Line(new T.BufferGeometry().setFromPoints(path),
+                            new T.LineBasicMaterial({color:0x61ddff}));
+   relativeLine.visible=false;
+   world.add(relativeLine);
+ }
+ const globe=paired?makeBody(targetName,targetR):null;
+ const earthGlobe=heliocentric?makeBody('Earth',bodyRadiusKm('Earth')):null;
+ if(paired){
+   $('[data-from="secondary"]').textContent='From '+targetName;
+   $('option[value="destination"]').textContent=targetName;
+   $('.obMoon').textContent=targetName;
+ }
+ const isOrigin=m=>['free','follow','body','secondary','chase'].includes(m);
  const inside=()=>isOrigin(mode);
  // Pick the sub-spacecraft direction once. Keep it fixed in the body's rendered
- // frame. The secondary Moon has translation data only, no attitude model.
+ // frame. The secondary body has translation data only, no attitude model.
  const height=10;
  let anchor=null;
  function bodyEye(){
-   const secondary=mode==='luna', mesh=secondary?globe:S.bodyMesh;
-   const center=secondary?moon:origin, distance=(secondary?1737.4:R)+height;
+   const secondary=mode==='secondary', mesh=secondary?globe:S.bodyMesh;
+   const center=secondary?destination:origin, distance=(secondary?targetR:R)+height;
    if(!anchor){
      const direction=craft.clone().sub(center);
      if(!direction.lengthSq())direction.set(1,0,0);
@@ -152,7 +184,8 @@ function createObserver(S,container,deps,render,material,R){
      }
    }
    guard(origin,R);
-   if(lunar)guard(moon,1737.4);
+   if(paired)guard(destination,targetR);
+   if(heliocentric)guard(earth,6378.137);
    return eye;
  }
  function chaseAim(eye){
@@ -160,18 +193,35 @@ function createObserver(S,container,deps,render,material,R){
    cam.up.copy(toScene(up).sub(toScene(origin))).normalize();
    cam.lookAt(toScene(craft));
    cam.updateMatrixWorld();
-   $('.obChase').textContent='Drag to orbit · Wheel to zoom · '+metres+' m '+(lunar?'(Moon-relative) ':'')+' · Illustrative craft';
+   $('.obChase').textContent='Drag to orbit · Wheel to zoom · '+metres+' m '+(paired?'('+targetName+'-relative) ':'')+' · Illustrative craft';
  }
  function aim(){
+   if(mode==='encounter'){
+     // Frame both real locations from outside the flyby plane. Keep room for rings.
+     const delta=craft.clone().sub(destination), range=delta.length();
+     const normal=delta.clone().cross(new T.Vector3(0,0,1)).normalize();
+     if(normal.lengthSq()<.01)normal.set(1,0,0);
+     if(normal.dot(destination)>0)normal.negate();
+     const north=new T.Vector3(0,0,1).projectOnPlane(delta.clone().normalize()).normalize();
+     const eyeDir=normal.addScaledVector(north,.58).normalize();
+     const outer=visualOuterKm(targetName,targetR);
+     const center=destination.clone().lerp(craft,.38);
+     const d=Math.max(range*.64,outer+range*.38)*3.15/Math.min(1,cam.aspect);
+     cam.position.copy(toScene(center.clone().addScaledVector(eyeDir,d)));
+     cam.up.set(0,0,1);cam.lookAt(toScene(center));
+     cam.near=d*.001;cam.far=Math.max(d*10,S.fitR*4);
+     cam.updateProjectionMatrix();cam.updateMatrixWorld();
+     return;
+   }
    if(!inside())return;
    const eye=mode==='chase'?chaseEye():mode==='free'?point:mode==='follow'?craft:bodyEye();
    cam.position.copy(toScene(eye));
-   const clearance=Math.min(eye.length()-R,lunar?eye.distanceTo(moon)-1737.4:Infinity);
+   const clearance=Math.min(eye.length()-R,heliocentric?eye.distanceTo(earth)-6378.137:Infinity,paired?eye.distanceTo(destination)-targetR:Infinity);
    // Guard depth precision at inter-body distances without clipping a nearby surface.
    cam.near=Math.max(.001,Math.min(clearance*.01,eye.distanceTo(craft)*.1||Infinity,100));
    cam.updateProjectionMatrix();
    if(mode==='chase')return chaseAim(eye);
-   const target={planet:origin,moon,craft}[look.value];
+   const target={planet:origin,destination,craft}[look.value];
    if(look.value==='horizon'){
      cam.up.copy(cam.position).normalize();
      cam.lookAt(toScene(craft.clone().add(tangent)));
@@ -191,14 +241,15 @@ function createObserver(S,container,deps,render,material,R){
    cam.updateMatrixWorld();
    // A line through the eye clips across the horizon. Only draw it from exterior views.
    if(ship)ship.visible=mode==='chase';
+   if(relativeLine)relativeLine.visible=mode==='encounter';
    for(const run of S.runs){
-     run.bright.visible=mode!=='follow'&&mode!=='chase';
+     run.bright.visible=mode!=='encounter'&&mode!=='follow'&&mode!=='chase';
      run.faint.visible=run.bright.visible&&S.showFull;
    }
    if(inside()){
      // Retain physical spheres, rings and measured trajectory lines. Hide symbolic geometry.
      for(const obj of world.children){
-       if(obj===ship||obj===S.bodyTilt||obj===S.bodyMesh||obj===globe||S.runs.some(r=>obj===r.bright||obj===r.faint))continue;
+       if(obj===earthGlobe||obj===S.sunlight||obj===ship||obj===S.bodyTilt||obj===S.bodyMesh||obj===globe||S.runs.some(r=>obj===r.bright||obj===r.faint))continue;
        if(!hidden.has(obj))hidden.set(obj,obj.visible);
        obj.visible=false;
      }
@@ -213,26 +264,41 @@ function createObserver(S,container,deps,render,material,R){
      const u=Math.min(1,Math.max(0,offset.dot(path)/path.lengthSq()));
      return path.multiplyScalar(u).distanceTo(offset)<r;
    }
-   label($('.obBody'),origin,mode!=='follow'&&lunar&&!blocked(origin,moon,1737.4));
-   label($('.obMoon'),moon,mode!=='follow'&&lunar&&!blocked(moon,origin,R));
-   const obscured=blocked(craft,origin,R)||(lunar&&blocked(craft,moon,1737.4));
-   $('.obCraft').textContent=obscured?'Spacecraft · behind body':'Spacecraft';
+   const overview=mode==='overview'||mode==='pick';
+   root.classList.toggle('map',overview);
+   root.classList.toggle('solar',bodyName==='Sun');
+   // Only shift captions, never the projected centre of a body.
+   root.classList.toggle('earth-below',heliocentric&&project(earth).y<project(origin).y);
+   label($('.obBody'),origin,overview&&(paired||S.body==='Sun'));
+   label($('.obEarth'),earth,overview&&heliocentric);
+   label($('.obMoon'),destination,overview&&paired&&!blocked(destination,origin,R));
+   const obscured=blocked(craft,origin,R)||(heliocentric&&blocked(craft,earth,6378.137))||(paired&&blocked(craft,destination,targetR));
+   $('.obCraft span').textContent=(S.spacecraftName||'Spacecraft').slice(0,24)+(obscured?' · behind body':'');
    $('.obCraft').classList.toggle('behind',obscured);
-   label($('.obCraft'),craft,inside()&&mode!=='follow'&&mode!=='chase');
+   label($('.obCraft'),craft,mode!=='follow'&&mode!=='chase');
  }
  function sync(time){
    t=time;
    let i=0;
    while(i<times.length-2&&times[i+1]<t)i++;
    const j=Math.min(i+1,times.length-1), f=Math.max(0,Math.min(1,(t-times[i])/(times[j]-times[i]||1)));
-   craft.fromArray(tele[i]).lerp(vec().fromArray(tele[j]),f);
+   if(paired){
+     const positions=MissionView.sample(scene,S.rows[i],S.rows[j],f);
+     craft.fromArray(positions.craft);
+     destination.fromArray(positions.target);
+     globe.position.copy(destination);
+     if(relativeLine)relativeLine.position.copy(destination);
+     earth.fromArray(positions.earth);
+     if(earthGlobe)earthGlobe.position.copy(earth);
+     if(S.sunlight&&positions.sun)S.sunlight.position.fromArray(positions.sun);
+   }else craft.fromArray(tele[i]).lerp(vec().fromArray(tele[j]),f);
    if(mode==='chase'){
      if(!ship){
        ship=chaseSatellite(T,appearance);world.add(ship);
-       // A lunar flyby approaches a moving target. Define the trailing
+       // A paired flyby approaches a moving target. Define the trailing
        // direction in its translating frame, keeping the actual inertial positions.
-       const path=lunar?tele.map((p,k)=>p.map((x,n)=>x-S.rows[k].moon[n])):tele;
-       frames=chaseFrames(T,path,lunar);
+       const path=paired?tele.map((p,k)=>p.map((x,n)=>x-S.rows[k][scene.key][n])):tele;
+       frames=chaseFrames(T,path,paired);
      }
      frame.copy(frames[i]).slerp(frames[j],f);
      ship.position.copy(craft);
@@ -244,20 +310,22 @@ function createObserver(S,container,deps,render,material,R){
    if(tangent.lengthSq()<1e-14)tangent.crossVectors(up,Math.abs(up.z)<.9?new T.Vector3(0,0,1):new T.Vector3(1,0,0));
    const ratio=Math.min(1,R/craft.length());
    tangent.normalize().multiplyScalar(ratio).addScaledVector(up,-Math.sqrt(1-ratio*ratio));
-   if(lunar){
-     moon.fromArray(S.rows[i].moon).lerp(vec().fromArray(S.rows[j].moon),f);
-     globe.position.copy(moon);
-   }
    aim();
-   const range=craft.distanceTo(moon);
-   $('.obTime').textContent=deps.clock(t)+(lunar?' UTC':'')+(lunar?' · Craft to Moon centre '+km(range)+' · Alt '+km(range-1737.4):'')+
-    (inside()?'':' · Icons enlarged')+
-    (mode==='body'||mode==='luna'?' · Observer '+height+' km above '+(mode==='body'?bodyName:'Moon'):'');
+   const range=craft.distanceTo(destination);
+   const near=paired&&Math.abs(t-scene.at)<.0005;
+   const clock=near&&scene.utc?scene.utc.replace('T',' '):deps.clock(t);
+   const unit=scene?.barycentre?' barycentre':' centre';
+   $('.obTime').textContent=clock+(paired?' UTC':'')+
+     (paired?' · '+targetName+unit+' '+km(range)+' · Alt '+km(range-targetR):'')+
+     (mode==='follow'||mode==='chase'?'':mode==='encounter'?' · Craft enlarged':' · Markers enlarged')+
+     (mode==='encounter'?' · Target-relative path':'')+
+     (targetName==='Saturn'&&!['overview','pick'].includes(mode)?' · Illustrative rings':'')+
+     (mode==='body'||mode==='secondary'?' · Observer '+height+' km above '+(mode==='body'?bodyName:targetName):'');
  }
  function setMode(next){
    down=null;
    if(next==='pick')deps.pause();
-   if(!inside()&&isOrigin(next)){
+   if(!saved&&(isOrigin(next)||next==="encounter")){
      saved={position:cam.position.clone(),orientation:cam.quaternion.clone(),near:cam.near,far:cam.far};
      cam.near=.01;cam.far=Math.max(S.maxR*100,cam.position.length()*10);cam.updateProjectionMatrix();
    }
@@ -265,7 +333,7 @@ function createObserver(S,container,deps,render,material,R){
    customise.hidden=caption.hidden=next!=='chase';
    mode=next;
    anchor=null;
-   if(!inside()&&saved){
+   if(!inside()&&mode!=="encounter"&&saved){
      cam.up.set(0,0,1);cam.position.copy(saved.position);cam.quaternion.copy(saved.orientation);
      cam.near=saved.near;cam.far=saved.far;cam.updateProjectionMatrix();saved=null;
      for(const [o,visible] of hidden)o.visible=visible;
@@ -279,16 +347,17 @@ function createObserver(S,container,deps,render,material,R){
    canvas.style.cursor=mode==='pick'?'crosshair':inside()?'grab':'';
    container.querySelector('#view3dUI')?.classList.remove('open');
    $('[data-options]').hidden=!controls.enabled;
-   $('.obOrigins').hidden=mode==='overview';
+   $('.obOrigins').hidden=mode==='overview'||mode==='encounter';
+   if($('[data-nearest]'))$('[data-nearest]').setAttribute('aria-pressed',String(mode==='encounter'));
    for(const b of root.querySelectorAll('[data-from]'))b.setAttribute('aria-pressed',String(b.dataset.from===(mode==='free'?'pick':mode)));
    $('.obPick').hidden=mode!=='pick';$('.obLook').hidden=!inside()||mode==='chase';
    $('.obChase').hidden=mode!=='chase';
-   if(mode==='chase'){yaw=0;pitch=lunar ? .14 : .24;metres=54;}
-   for(const b of root.querySelectorAll('[data-mode]'))b.setAttribute('aria-pressed',String(b.dataset.mode===(mode==='overview'||mode==='follow'?mode:'pick')));
+   if(mode==='chase'){yaw=0;pitch=paired ? .14 : .24;metres=54;}
+   for(const b of root.querySelectorAll('[data-mode]'))b.setAttribute('aria-pressed',String(b.dataset.mode===(mode==='overview'||mode==='follow'||mode==='encounter'?mode:'pick')));
    if(mode==='pick'){point=ray=null;depth.value=100;enter.disabled=true;$('output').textContent='100%';}
    $('option[value="craft"]').disabled=mode==='follow';
    $('option[value="horizon"]').disabled=mode!=='follow';
-   look.value=mode==='follow'?(lunar?'moon':'horizon'):'craft';
+   look.value=mode==='follow'?(paired?'destination':'horizon'):'craft';
    sync(t);render();
  }
  function adjust(){
@@ -297,7 +366,7 @@ function createObserver(S,container,deps,render,material,R){
    if(!ray)return;
    const distance=base*depth.value/100;
    point=local(cam.position.clone().addScaledVector(ray,distance));
-   enter.disabled=point.length()<=R||(lunar&&point.distanceTo(moon)<=1737.4);
+   enter.disabled=point.length()<=R||(heliocentric&&point.distanceTo(earth)<=6378.137)||(paired&&point.distanceTo(destination)<=targetR);
    $('output').textContent+=enter.disabled?' · Inside body': ' · '+km(distance);
    render();
  }
@@ -346,8 +415,21 @@ function createObserver(S,container,deps,render,material,R){
  if($('[data-nearest]'))$('[data-nearest]').onclick=deps.closest;
  enter.onclick=()=>{adjust();if(!enter.disabled)setMode('free');};depth.oninput=adjust;look.onchange=()=>{aim();render();};
  setMode('overview');
- return {sync,paint,overview:()=>setMode('overview'),encounter:()=>setMode('follow'),
- state:()=>({mode,t,appearance:{...appearance},fov:cam.fov,bodyRadius:R,chaseModel:!!ship?.visible,craftVisible:[ship,S.craft,S.model,S.craftLabel].some(o=>o?.visible)||!$('.obCraft').hidden,moonRadius:globe?.geometry.parameters.radius,position:local(cam.position).toArray(),point:point?.toArray(),craft:craft.toArray(),moon:lunar?moon.toArray():null,bodyNdc:project(origin).toArray(),craftNdc:project(craft).toArray(),moonNdc:lunar?project(moon).toArray():null}),
+ return {sync,paint,overview:()=>setMode('overview'),encounter:()=>setMode(heliocentric?'encounter':'follow'),
+ state:()=>({
+   mode,t,appearance:{...appearance},fov:cam.fov,bodyRadius:R,chaseModel:!!ship?.visible,
+   craftVisible:[ship,S.model].some(o=>o?.visible)||!$('.obCraft').hidden,
+   destinationRadius:targetR,moonRadius:targetName==='Moon'?targetR:null,
+   position:local(cam.position).toArray(),displayRotation:world.rotation.x,
+   viewMatrix:cam.matrixWorldInverse.toArray(),projectionMatrix:cam.projectionMatrix.toArray(),
+   point:point?.toArray(),craft:craft.toArray(),destination:globe?.position.toArray(),
+   earth:earthGlobe?earthGlobe.position.toArray():S.body==='Earth'?[0,0,0]:null,
+   moon:targetName==='Moon'?destination.toArray():null,
+   moonNdc:targetName==='Moon'?project(destination).toArray():null,
+   ring:!!globe&&globe.children.length>1,bodyNdc:project(origin).toArray(),
+   craftNdc:mode==='follow'?null:project(craft).toArray(),
+   destinationNdc:paired?project(destination).toArray():null
+ }),
  dispose(){dead=true;events.abort();root.remove();controls.enabled=true;canvas.style.cursor='';}};
 }
 
@@ -409,7 +491,7 @@ function chaseSatellite(T,appearance){
 
 // Transport the up axis in sample order so scrubbing and playback agree even
 // at radial flight, pauses or an endpoint. Use the previous basis at rest.
-function chaseFrames(T,tele,lunar=false){
+function chaseFrames(T,tele,paired=false){
  const v=()=>new T.Vector3(), frames=[];
  let forward=null,up=null;
  for(let i=0;i<tele.length;i++){
@@ -425,8 +507,8 @@ function chaseFrames(T,tele,lunar=false){
    if(forward)up.applyQuaternion(new T.Quaternion().setFromUnitVectors(forward,dir));
    else {
      up=v().fromArray(tele[i]).normalize();
-     // Above the approach plane on lunar encounters, radial up in low orbit.
-     if(lunar)up.cross(dir);
+     // Above the approach plane on paired encounters, radial up in low orbit.
+     if(paired)up.cross(dir);
    }
    up.projectOnPlane(dir);
    if(up.lengthSq()<1e-10)up.set(0,Math.abs(dir.z)>.9?1:0,Math.abs(dir.z)>.9?0:1).projectOnPlane(dir);

@@ -61,7 +61,8 @@ def script(body,date,x,secs,step,mass=500):
  fields='X Y Z VX VY VZ'.split()
  def coords(obj,frame):return ' '.join(f'{obj}.{frame}.{c}' for c in fields)
  params='\n'.join(f'Voyager.{c} = {v:.16g};' for c,v in zip(fields,x))
- cols=' '.join(['Voyager.ElapsedSecs',coords('Voyager','CruiseFrame'),coords(b,'CruiseFrame'),coords('Voyager','TargetFrame')])
+ cols=' '.join(['Voyager.ElapsedSecs',coords('Voyager','CruiseFrame'),coords(b,'CruiseFrame'),coords('Voyager','TargetFrame'),
+                coords('Sun' if center=='Earth' else 'Earth','CruiseFrame')])
  return f"""Create CoordinateSystem CruiseFrame;
 CruiseFrame.Origin = {center};
 CruiseFrame.Axes = MJ2000Eq;
