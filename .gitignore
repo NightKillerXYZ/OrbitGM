@@ -8,6 +8,7 @@ __pycache__/
 *.log
 tools/gmat/
 UIUX/OrbitlabUI New/assets/textures/*.jpg
+UIUX/OrbitlabUI New/assets/models/spacecraft.3ds
 UIUX/OrbitlabUI New/assets/appearance.json
 UIUX/OrbitlabUI New/appearance.json
 UIUX/OrbitlabUI New/missions.json

@@ -462,6 +462,17 @@ def main(argv=None):
     if args.port < 0 or args.port > 65535:
         parser.error("--port must be between 0 and 65535")
     apply_flags(args)
+    # Both the private/source and portable launchers use this entry point.
+    # Populate the optional viewer assets from the same local GMAT install.
+    try:
+        from orbitlab_backend.config import get_settings, resolve_gmat_console_path
+        from scripts.prepare_portable_assets import prepare_assets
+        console = resolve_gmat_console_path(get_settings().GMAT_PATH)
+        ready = prepare_assets(console)
+        if "earth.jpg" not in ready:
+            print("Earth texture unavailable; 3D will use the fallback globe.")
+    except Exception:
+        print("Optional viewer assets unavailable; using fallback rendering.")
     webview = require_webview()
     port = args.port if args.port else find_free_port()
     base_url = "http://127.0.0.1:%d" % port
