@@ -16,3 +16,5 @@
 #diagnosticReview .remove{color:#ffbdb7;background:transparent;border-color:#9d5350}
 #diagnosticReview button:disabled{opacity:.55;cursor:default}
 #diagnosticReview button:enabled:hover,#preferences #diagnosticSettings button:hover{filter:brightness(1.25)}
+
+#diagnosticReview .history-summary{flex:1;min-width:0;overflow-wrap:anywhere}#diagnosticReview .history-summary p{margin:0 0 5px}#diagnosticReview .history-summary small{color:#a7bdd0}#diagnosticReview .diagList>div{align-items:center}#diagnosticReview .diagList button{flex:none}

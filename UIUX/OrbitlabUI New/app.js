@@ -364,8 +364,8 @@ function initSpeedControl(){try{const stored=loadStoredSpeed();if(stored!=null)s
 let view3d=null,view3dOn=false;
 function is3D(){try{const v=document.querySelector('#orbitVisual');return !!(v&&v.classList&&v.classList.contains('view-3d'));}catch(e){return view3dOn;}}
 /* Provenance caption under the Orbital view: which kind of result this is. */
-function metaFromResult(res){try{if(!res||typeof res!=='object')return {origin:'sample',elapsedSecs:null,jobId:null};if(res.mock)return {origin:'sample',elapsedSecs:null,jobId:null};if(res.fromCache)return {origin:'cache',elapsedSecs:(isFinite(+res.elapsedSeconds)?+res.elapsedSeconds:null),jobId:(res.jobId||null)};return {origin:'live',elapsedSecs:(isFinite(+res.elapsedSeconds)?+res.elapsedSeconds:null),jobId:(res.jobId||null)};}catch(e){return {origin:'sample',elapsedSecs:null,jobId:null};}}
-function provenanceText(){try{const m=lastRunMeta||{};if(lastResult?.mode==='demo')return 'Demo result';if(m.origin==='mock'||m.origin==='sample')return 'Sample data (not a run)';if(m.origin==='cache')return 'Result from cache (same input as an earlier run)';if(m.origin==='live')return 'Live GMAT run'+((m.elapsedSecs==null)?'':' - '+Number(m.elapsedSecs).toFixed(1)+' s');return 'Sample data (not a run)';}catch(e){return 'Sample data (not a run)';}}
+function metaFromResult(res){try{if(!res||typeof res!=='object')return {origin:'sample',elapsedSecs:null,jobId:null};if(res.mock)return {origin:'sample',elapsedSecs:null,jobId:null};if(res.fromHistory)return {origin:'history',elapsedSecs:null,jobId:null};if(res.fromCache)return {origin:'cache',elapsedSecs:(isFinite(+res.elapsedSeconds)?+res.elapsedSeconds:null),jobId:(res.jobId||null)};return {origin:'live',elapsedSecs:(isFinite(+res.elapsedSeconds)?+res.elapsedSeconds:null),jobId:(res.jobId||null)};}catch(e){return {origin:'sample',elapsedSecs:null,jobId:null};}}
+function provenanceText(){try{const m=lastRunMeta||{};if(m.origin==='history')return 'Saved history (no new simulation or AI request)';if(lastResult?.mode==='demo')return 'Demo result';if(m.origin==='mock'||m.origin==='sample')return 'Sample data (not a run)';if(m.origin==='cache')return 'Result from cache (same input as an earlier run)';if(m.origin==='live')return 'Live GMAT run'+((m.elapsedSecs==null)?'':' - '+Number(m.elapsedSecs).toFixed(1)+' s');return 'Sample data (not a run)';}catch(e){return 'Sample data (not a run)';}}
 function ensureProvenanceCaption(){try{let el=null;try{el=document.querySelector('#runProvenance');if(!el||!el.getAttribute||el.getAttribute('id')!=='runProvenance')el=null;}catch(e){el=null;}if(!el){el=document.createElement('div');el.id='runProvenance';el.style.cssText='font:400 10px sans-serif;color:#8fa6c8;margin:6px 2px 0;text-align:left;';}const vis=visEl();if(vis){const vp=vis.parentElement||vis.parentNode;const ep=el.parentElement||el.parentNode;if(vp&&ep!==vp){try{if(vis.after)vis.after(el);else vp.appendChild(el);}catch(e){try{vp.appendChild(el);}catch(ee){}}}}return el;}catch(e){return null;}}
 function updateProvenanceCaption(){try{const el=ensureProvenanceCaption();if(!el)return;el.textContent=provenanceText();el.style.display='';}catch(e){}}
 /* Ground track (Graph tab, Earth runs only). Canvas is drawn after the tab
@@ -649,6 +649,7 @@ function massDefaultPrompt(text){try{var t=String(text==null?'':text);if(!t.trim
 function massDefaultCta(missing){try{if(!offersMassDefault(missing))return '';return '<div class="result-note">No mass in mind? Most examples use a '+MASS_DEFAULT_KG+' kg spacecraft. <button class="chat-echo-edit" data-mass-default="1">Use '+MASS_DEFAULT_KG+' kg</button></div>';}catch(e){return '';}}
 function applyMassDefault(){try{var p='';try{for(var i=chatLog.length-1;i>=0;i--){var e=chatLog[i];if(e&&typeof e.prompt==='string'&&e.prompt.trim()){p=e.prompt;break;}}}catch(e){}if(!p){try{var pi=document.querySelector('#promptInput');if(pi&&pi.value)p=pi.value;}catch(e){}}runScenario(massDefaultPrompt(p||(MASS_DEFAULT_KG+' kg')));return true;}catch(e){return false;}}
 function resultLabel(){
+  if(lastResult?.fromHistory)return 'SAVED HISTORY';
   if(lastResult?.beta)return 'LOCAL GMAT';
  if(runActive)return 'PREVIOUS RUN';
  if(lastResult?.mode==='demo')return 'DEMO RESULT';
@@ -1139,7 +1140,7 @@ function rejectionOrReach(err,what){
   const base=(adapter&&adapter.getApiBase)?adapter.getApiBase():'the configured address';
   return 'Cannot reach the server at '+base+' - is the backend running?';
 }
-function finishRun(ok){runFinished=true;runActive=false;clearTimeout(runTimer);setBusy(false);setLiveStatusSafe(ok?(transferResultIssue(lastResult)?'TRANSFER TARGET NEEDS REVIEW':'SIMULATION COMPLETE'):'RUN FAILED');const cur=chatLog[chatLog.length-1];if(cur&&!cur.finished){cur.result=lastResult;cur.error=lastError;cur.finished=true;cur.events=runEvents.slice();}if(lastResult?.mode)updateDemoBadge(lastResult.mode==='demo');if(ok&&lastResult)renderRealRun();renderTab(activeTab);updateTelemetry();refreshExportState();if(ok&&!transferResultIssue(lastResult))completeObjective();}
+function finishRun(ok){runFinished=true;runActive=false;clearTimeout(runTimer);setBusy(false);setLiveStatusSafe(ok?(transferResultIssue(lastResult)?'TRANSFER TARGET NEEDS REVIEW':'SIMULATION COMPLETE'):'RUN FAILED');const cur=chatLog[chatLog.length-1];if(cur&&!cur.finished){cur.result=lastResult;cur.error=lastError;cur.finished=true;cur.events=runEvents.slice();window.OrbitHistory?.save({...cur,result:ok?cur.result:null,error:ok?null:(cur.error||{code:'run_failed',stage:'unknown',message:'The run did not complete.'})});}if(lastResult?.mode)updateDemoBadge(lastResult.mode==='demo');if(ok&&lastResult)renderRealRun();renderTab(activeTab);updateTelemetry();refreshExportState();if(ok&&!transferResultIssue(lastResult))completeObjective();}
 function runChatFollowup(text,parentExperiment,original){
   chatLog.push({prompt:text,result:null,error:null,events:[],finished:false});
   runEvents=[];runActive=true;runFinished=false;runSlow=false;
@@ -1409,7 +1410,7 @@ function runScenario(prompt){
     if(!parsedSweep.hasDuration){
       recordChatStop(original,'duration');
       pendingSweep=parsedSweep;
-      chatLog.push({prompt:text,result:null,error:{code:'needs_clarification',details:{missing:['duration']}},finished:true});
+      chatLog.push({prompt:text,result:null,error:{code:'needs_clarification',details:{missing:['duration']}},finished:true});window.OrbitHistory?.save(chatLog.at(-1));
       setLiveStatusSafe('INPUT NEEDED');renderTab('Chat');
       showToast('Sweep needs a duration - reply e.g. "2 hours"');
       return;
@@ -1418,6 +1419,24 @@ function runScenario(prompt){
   }
   if(parentExp&&looksLikeFollowup(text)){runChatFollowup(text,parentExp,original);return;}
   runBrandNew(text,original);
+}
+function openHistoryAnswer(entry){
+  if(runActive||!entry||(!entry.result&&!entry.error))return false;
+  showAppPage('missions');
+  lastResult=entry.result?{...entry.result,fromHistory:true}:null;
+  lastError=entry.error||null;runEvents=[];runFinished=true;runSlow=false;
+  lastJobId=null;lastScript=null;lastPrompt=entry.prompt;
+  runFit=null;runStats=null;animT=0;animPlaying=false;curAlt=null;curSpeed=null;
+  chatLog.push({prompt:entry.prompt,result:lastResult,error:lastError,events:[],finished:true});
+  if(lastResult){
+    if(lastResult.mode)updateDemoBadge(lastResult.mode==='demo');
+    renderRealRun();
+  }else clearRunDisplay();
+  setLiveStatusSafe('SAVED HISTORY');
+  const crumb=document.querySelector('.breadcrumbs b');if(crumb)crumb.textContent='Saved history';
+  renderTab('Chat');updateTelemetry();refreshExportState();
+  showToast('Opened from local history - no AI credit used');
+  return true;
 }
 function runBrandNew(text,original){
   lastPrompt=text;

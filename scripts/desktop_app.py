@@ -135,6 +135,43 @@ class DesktopExports:
         except Exception:
             return False
 
+    def history_control(self, action):
+        if not self._trusted_page():
+            return None
+        from orbitlab_backend.local_history import history
+        try:
+            return history.control(action)
+        except Exception:
+            return dict(enabled=False, failed=True, items=[])
+
+    def history_save(self, entry):
+        if not self._trusted_page():
+            return "unavailable"
+        from orbitlab_backend.local_history import history
+        try:
+            return history.save(entry)
+        except Exception:
+            return "unavailable"
+
+    def history_open(self, key):
+        if not self._trusted_page():
+            return None
+        from orbitlab_backend.local_history import history
+        try:
+            return history.get(key)
+        except Exception:
+            return None
+
+    def history_delete(self, key):
+        if not self._trusted_page():
+            return False
+        from orbitlab_backend.local_history import history
+        try:
+            history.delete(key)
+            return True
+        except Exception:
+            return False
+
     def diagnostic_ticket(self, original, blocked=None):
         if not self._trusted_page():
             return None
