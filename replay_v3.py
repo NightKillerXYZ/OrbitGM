@@ -23,7 +23,7 @@ def replay(b,kg):
  message=(f"Reviewed departure {epoch} UTC. Circular Earth parking 400 km, {kg:g} kg. Instant injection {r['dv']:.5f} km/s. "
  f"{center} MJ2000Eq cruise. {b}-relative closest approach {r['closestUTC']} UTC, centre range {r['distance']:,.2f} km, "
  f"reference altitude {r['altitude']:,.2f} km, speed {r['speed']:.4f} km/s. "
- f"GMAT point masses Earth, Sun and {b}. No capture, drag, SRP, fuel or launch feasibility model. Chart altitude is relative to {center}.")
+ f"GMAT point masses Earth, Sun and {b}. No capture, drag, SRP, fuel, spacecraft self-gravity or launch feasibility model. Chart altitude is relative to {center}.")
  if b in ('Jupiter','Saturn','Uranus','Neptune'):
   message+=f" Giant planet system barycentre approximation. DE424 centre cross-check altitude {r['centerCheckAltitudeKm']:,.0f} km. Rings and moons omitted."
  return dict(transfer=r,experiment=exp,trajectory=dict(points=points),script=src,beta=dict(title='Earth to '+b+' | GMAT flyby',details=message))

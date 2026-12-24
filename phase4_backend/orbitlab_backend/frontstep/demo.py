@@ -70,7 +70,7 @@ def demo_parse_strict_schema(user_text: str) -> Dict[str, Any]:
     """Parse free text into the strict extractor schema. Unknowns stay null."""
     t = (user_text or "").lower()
     body = _find_body(t)
-    mass = _find_num(_NUM + r"\s*kg", t)
+    mass = _find_num(r"(?<![\w.+-])([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?)\s*kg\b", t)
 
     orbit: Optional[Dict[str, Any]] = None
     ecc = _find_num(r"eccentricity\s*(?:of\s*|is\s*|=\s*)?" + _NUM, t)

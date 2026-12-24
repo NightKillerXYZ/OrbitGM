@@ -8,7 +8,7 @@ def request(text):
 def explain(q):
     why={'destination':'Choose one supported destination.', 'choose_encounter':'Do you want a flyby? No capture or landing is available.',
          'departure':'Choose the reviewed date or explicitly select preset.',
-         'constraints':'I cannot preserve all the supplied settings. Only the reviewed 400 km parking orbit, listed date, and dry mass from 1 to 50000 kg are supported.'}
+         'constraints':'I cannot preserve all the supplied settings. Only the reviewed 400 km parking orbit, listed date, and finite dry mass of at least 1 kg are supported.'}
     msg=why.get(q.reason,'The requested '+q.reason+' is unsupported. No substitute flight was run.')
     if q.destination:msg+=f" Available example: Earth to {q.destination} flyby, depart {DATES[q.destination]}, mass 500 kg."
     return msg

@@ -33,8 +33,8 @@ class SpacecraftConfig(BaseModel):
     dryMassKg: float = Field(
         ...,
         ge=0.1,
-        le=500000.0,
-        description="Dry mass of the spacecraft in kilograms"
+        allow_inf_nan=False,
+        description="Finite dry mass of the spacecraft in kilograms"
     )
     coefficientOfDrag: float = Field(
         default=2.2,

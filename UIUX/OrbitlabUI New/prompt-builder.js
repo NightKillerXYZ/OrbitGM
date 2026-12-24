@@ -42,7 +42,7 @@
     '<label id="pbCadence" hidden>Export interval (s)<input name="cadence" type="number" min="1" max="3600" step="any" value="60" required></label>'+
     '<label>Event report<select name="event"><option value="">No event report</option><option value="eclipse">Eclipse intervals (Earth)</option></select></label></div></details></section>'+
     '<section id="pbFlyby" hidden><div class="pb-grid"><label>Destination<select name="destination"></select></label>'+
-    '<label>Spacecraft mass (kg)<input name="flyMass" type="number" min="1" max="50000" step="any" value="500" required></label>'+
+    '<label>Spacecraft mass (kg)<input name="flyMass" type="number" min="1" step="any" value="500" required></label>'+
     '<label>Departure<select name="depart"><option value="preset">Use the reviewed preset</option><option value="date">Use its explicit date</option></select></label>'+
     '<label>What to report<select name="report"><option value="summary">Mission summary</option><option value="altitude">Closest approach altitude</option><option value="distance">Closest approach distance</option><option value="speed">Closest approach speed</option><option value="time">Closest approach time</option></select></label></div>'+
     '<p class="pb-info" id="pbPreset"></p><p class="pb-info">Starts in a 400 km Earth parking orbit. Flyby only; capture and landing are not available in this workflow.</p></section>'+

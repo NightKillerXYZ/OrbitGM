@@ -47,7 +47,7 @@ class Flyby(Strict):
     def check(self):
         if self.phases!=phases(self.destination):raise ValueError('invalid references')
         if self.departureUTC!=DATES[self.destination] and not (self.preset and self.departureUTC is None):raise ValueError('departure')
-        if self.mass and (self.mass.unit not in ('kg','g') or not 1<=self.kg()<=50000):raise ValueError('mass')
+        if self.mass and (self.mass.unit not in ('kg','g') or not 1<=self.kg()):raise ValueError('mass')
         if self.parking and self.parking.value!={'km':400,'m':400000}.get(self.parking.unit):raise ValueError('parking')
         return self
 class Clarify(Strict):
@@ -101,7 +101,7 @@ def parse(text):
     for part in re.split(r'[,;]\s*',rest):
         if part in ('','preset','verified preset','use the preset','use preset','reviewed preset'):continue
         if re.fullmatch(r'(?:(?:on|depart|departing|launch|leave earth|departure|depart on) )?\d{4}-\d\d-\d\d(?: 00:00 utc| utc)?',part):continue
-        m=re.fullmatch(r'(?:with |mass |dry mass |with a |use |spacecraft mass )?(\d+(?:\.\d+)?) ?(kg|g)(?: dry mass| probe| spacecraft| satellite)?',part)
+        m=re.fullmatch(r'(?:with |mass |dry mass |with a |use |spacecraft mass )?(\d+(?:\.\d+)?(?:e\+?\d+)?) ?(kg|g)(?: dry mass| probe| spacecraft| satellite)?',part)
         if m and not mass:mass=dict(value=float(m[1]),unit=m[2]);continue
         m=re.fullmatch(r'(?:from |parking |start at |from a )?(\d+) ?(km|m)(?: circular)? (?:parking orbit|earth orbit|parking altitude)',part)
         if m and not parking:parking=dict(value=float(m[1]),unit=m[2]);continue

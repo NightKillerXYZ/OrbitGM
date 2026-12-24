@@ -42,7 +42,6 @@
         "dryMassKg": {
           "type": "number",
           "minimum": 0.1,
-          "maximum": 500000,
           "description": "Dry mass of the spacecraft in kilograms"
         },
         "coefficientOfDrag": {
