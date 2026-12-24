@@ -20,6 +20,13 @@ class AccountInterpreter:
         url = gateway_url()
         if not url or not self.session.active(self.token):
             raise InterpreterUnavailable("Session ended. Sign in again or switch to local mode.")
+        from orbitlab_core.mission_v3 import check_hosted_orbit
+        from ..orchestrator.errors import PipelineError
+        try:
+            check_hosted_orbit(prompt)
+        except Exception:
+            raise PipelineError("setup", "unsupported_setup",
+                                "The local check could not build a supported orbit. No hosted AI request was sent.") from None
         commit = os.environ["ORBITLAB_PATCH_REVISION"]
         base = os.environ["ORBITLAB_PATCH_BASE_REVISION"]
         diagnostics.model_call(prompt, "Ministral-3B-v2.3.1-patch", commit, base)

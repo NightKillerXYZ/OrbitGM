@@ -439,7 +439,7 @@ async def run_job(jid: str, text: str, interpreter=None):
                     diag.capture(route="deterministic", normalized=mission.model_dump(),
                                  status="clarification" if mission.reason in ("choose_encounter","departure","destination") else "blocked",
                                  stage="setup", error=mission.reason)
-                    raise beta.Setup(transfers_v3.explain(mission))
+                    raise beta.Setup(transfers_v3.explain(mission, text))
             coast=mission or beta.parse(text)
         except beta.Setup as exc:
             if mission is None:
@@ -455,11 +455,15 @@ async def run_job(jid: str, text: str, interpreter=None):
             try:
                 diag.capture(route="deterministic", normalized=mission.model_dump() if mission else None)
                 result=await transfers_v3.execute(mission) if mission else await beta.execute(coast)
+                if mission or coast == beta.lunar.PROMPT:
+                    result["interpretationRoute"] = "local_preset"
                 diag.complete(result)
             except Exception:
                 diag.capture(status="failed", simulation="failed", stage="simulate", error="gmat_unverified")
                 logger.exception("Local GMAT coast failed")
                 err=dict(stage="simulate",code="gmat_unverified",message="GMAT did not return a verified trajectory. No physical outcome is known.")
+                if mission or coast == beta.lunar.PROMPT:
+                    err["message"] = "Reviewed local preset. No AI request was used. " + err["message"]
                 store.update(jid,status="failed",error=err)
                 store.add_event(jid,{"type":"final","error":err})
                 return

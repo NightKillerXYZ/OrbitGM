@@ -122,6 +122,28 @@ def canonical(prompt):
     fm['pointMasses']=normalize_point_masses(e['centralBody'],fm['pointMasses'],'point masses ' in prompt)[0]
     return e
 
+
+def check_hosted_orbit(prompt):
+    """Reject non-orbit input before charging. Use the same checks as the reply."""
+    number = r'[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?'
+    vector = r'\[' + ', '.join([number] * 3) + r'\]'
+    cartesian = (r'Cartesian state: Initial state: r = ' + vector + r' km; v = '
+                 + vector + r' km/s in Cartesian coordinates')
+    keplerian = (r'semi-major axis ' + number + r' km and eccentricity ' + number
+                 + r', inclination ' + number + r' degrees, RAAN ' + number
+                 + r' degrees, argument of periapsis ' + number
+                 + r' degrees, and true anomaly ' + number + r' degrees')
+    base = (r'Configure experiment \w+ for \w+, dry mass ' + number
+            + r' kg, in a \w+ orbit with (?:' + cartesian + '|' + keplerian
+            + r'); propagate for ' + number + r' (?:seconds|hours|days|orbital periods)'
+            + r' using integrator (?:RungeKutta89|PrinceDormand78)\.')
+    if not re.match(base, prompt):
+        raise ValueError("Expected a prepared orbit with supported propagation")
+    if re.search(r'\b(?:fly[- ]?by|encounter|capture|landing|interplanetary)\b', prompt.split(', dry mass ', 1)[1], re.I):
+        raise ValueError("Transfer requests are local")
+    interpret(json.dumps(orbit_request(prompt)), prompt)
+
+
 def orbit_request(prompt):
     e=canonical(prompt)
     return dict(version='3.0',kind='orbit',gravity='third_body' if e['forceModel']['pointMasses'] else 'single',experiment=e)

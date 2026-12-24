@@ -14,7 +14,13 @@
 #accountAccessDialog .accessPrimary {background:#99dcff;color:#082135;font-weight:650;width:100%}
 #accountAccessDialog button:hover {filter:brightness(1.15)}
 #accountAccessDialog strong {display:block;font:600 24px monospace;letter-spacing:3px;margin:16px 0}
-#accountAccessDialog .accountAllowance {background:#162e43;border-radius:10px;padding:12px 14px;font-variant-numeric:tabular-nums;color:#dcf3ff}
+#accountAccessDialog .allowanceTitle {display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap}
+#accountAccessDialog .allowanceTitle b {color:#86e6d6;font-size:16px}
+#accountAccessDialog .allowanceNote {color:#bdcede;font-size:12px;margin-top:6px}
+#accountAccessDialog progress {display:block;width:100%;height:10px;appearance:none;margin:10px 0 8px;border:0;overflow:hidden;border-radius:9px}
+#accountAccessDialog progress::-webkit-progress-bar {background:#324f68}
+#accountAccessDialog progress::-webkit-progress-value {background:#67dbcb;border-radius:9px}
+#accountAccessDialog .accountAllowance {margin:12px 0 18px;background:#162e43;border-radius:10px;padding:12px 14px;font-variant-numeric:tabular-nums;color:#dcf3ff}
 #accountAccessDialog .accessLocal {color:#a5deff;font-weight:600;margin-top:22px}
 #accountAccessDialog .accessUrl {overflow-wrap:anywhere;user-select:text;color:#9bddff}
 #accountAccessDialog footer {display:block;position:static;margin-top:20px;padding-top:14px;border-top:1px solid #31485c;color:#a0b9cf;font-size:12px}

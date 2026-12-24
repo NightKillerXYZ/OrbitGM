@@ -177,7 +177,11 @@ def create_gateway(*, verifier=None, budget=None, invoke=None, audience=None):
                 or not body["prompt"].strip() or len(body["prompt"]) > 6000):
             raise HTTPException(400, "Only a short OrbitLab prompt is accepted")
         try:
-            from orbitlab_core.mission_v3 import SYSTEM
+            from orbitlab_core.mission_v3 import SYSTEM, check_hosted_orbit
+            try:
+                check_hosted_orbit(body["prompt"])
+            except Exception:
+                raise HTTPException(422, "Expected a supported prepared orbit") from None
             model = invoke
             if model is None:
                 from orbitlab_backend.clients.private_patch import settings

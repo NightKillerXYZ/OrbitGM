@@ -14,7 +14,7 @@ with sync_playwright() as pw:
     page.evaluate("""() => {
         window.showMenu=()=>{};
         window.state={signedIn:true,code:'',url:'',message:'',hosted:false,available:false};
-        window.info={unlimited:false,limit:50,remaining:42,resetAt:2000000000,dailyBlocked:false};
+        window.info={unlimited:false,limit:50,remaining:50,resetAt:2000000000,dailyBlocked:false};
         window.pywebview={api:{account_allowance:async()=>info,account_control:async action=>{
             if(action==='hosted')state.hosted=state.available;
             if(action==='local')state.hosted=false;
@@ -26,12 +26,21 @@ with sync_playwright() as pw:
     switch=page.get_by_role("switch")
     page.wait_for_selector(".accessLocal")
     assert switch.count()==0
+    assert "Not connected" in page.inner_text(".accountAllowance")
+    assert page.locator("progress").count()==0
     print("Unavailable: status visible, no dead switch")
     page.click('#accountAccessDialog header button')
     page.evaluate('state.available=true')
     page.click('#accountAccess')
-    page.wait_for_function("document.querySelector('.accountAllowance').textContent.includes('42 of 50')")
+    page.wait_for_function("document.querySelector('.accountAllowance').textContent.includes('50/50')")
     assert '2033' in page.inner_text('.accountAllowance')
+    meter=page.locator("progress")
+    assert meter.is_visible() and meter.evaluate("el=>el.value===50 && el.max===50")
+    page.evaluate("window.OrbitAccount.refreshAllowance()")
+    assert meter.evaluate("el=>el.value===50")
+    page.evaluate("window.info.remaining=49; window.OrbitAccount.refreshAllowance()")
+    page.wait_for_function("document.querySelector('progress')?.value===49")
+    assert "49/50" in page.inner_text(".accountAllowance")
     switch.click()
     page.wait_for_function('OrbitAccount.hosted===true')
     assert switch.is_checked()
@@ -43,12 +52,16 @@ with sync_playwright() as pw:
     assert not switch.is_checked()
     print("Configured: enabled, retained on reopen, turned off")
     for info, label in ((dict(unlimited=True,dailyBlocked=False),"Unlimited"),
-                        (dict(unlimited=False,remaining=0,limit=50,resetAt=2000000000,dailyBlocked=False),"0 of 50"),
+                        (dict(unlimited=False,remaining=0,limit=50,resetAt=2000000000,dailyBlocked=False),"0/50"),
                         (dict(unlimited=True,dailyBlocked=True),"Daily limit reached"),
-                        (None,"unavailable")):
+                        (None,"Unavailable")):
         page.click('#accountAccessDialog header button')
         page.evaluate('v=>window.info=v',info)
         page.click('#accountAccess')
         page.wait_for_function("s=>document.querySelector('.accountAllowance').textContent.includes(s)",arg=label)
+        if label=="0/50":
+            assert meter.is_visible() and meter.evaluate("el=>el.value===0")
+        else:
+            assert not meter.count()
     print("Allowance: normal, reset date, unlimited, exhausted, daily cap, unavailable")
     browser.close()

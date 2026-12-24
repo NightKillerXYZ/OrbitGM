@@ -170,6 +170,59 @@ class Account(unittest.TestCase):
         self.assertFalse(self.session.tickets)
         self.assertNotIn("/interpret", self.calls)
 
+    def test_flyby_messages_and_local_route_with_hosted_selected(self):
+        from orbitlab_backend.api.app import app
+        from orbitlab_backend.api import transfers_v3
+        self.login()
+        self.session.control("hosted")
+        self.enterContext(patch("orbitlab_backend.desktop_account.session", self.session))
+        client = self.enterContext(TestClient(app, client=("127.0.0.1", 1000)))
+        model = self.enterContext(patch("orbitlab_backend.clients.account_interpreter.AccountInterpreter.interpret_prompt"))
+        execute = self.enterContext(patch.object(transfers_v3, "execute", return_value={"transfer":{}}))
+
+        def send(text):
+            response = client.post("/api/experiments", json={"text":text},
+                                   headers={"X-OrbitLab-Hosted":self.session.issue(text)})
+            self.assertEqual(response.status_code, 200)
+            return client.get("/api/experiments/" + response.json()["id"]).json()
+
+        base = "Earth to Neptune flyby, depart 2028-05-19, mass 900 kg, 400 km parking orbit"
+        for query, reason in (
+            (base.replace("400 km","4192 km"), "4,192 km"),
+            ("Earth to Neptune flyby with a 4,192 km parking orbit", "4,192 km"),
+            ("Fly-by of Neptune from Earth, parking altitude: 4192000 m", "4,192,000 m"),
+            (base.replace("2028-05-19","2030-09-30"), "2030-09-30"),
+            (base.replace("900 kg","100 g"), "100 g"),
+            (base + ", inclination 18 degrees", "inclination"),
+            (base.replace("flyby","capture"), "capture"),
+        ):
+            with self.subTest(query=query):
+                job = send(query)
+                msg = job["error"]["message"]
+                self.assertIn("Reviewed local preset",msg)
+                self.assertIn(reason,msg)
+                if "parking" in query and "192" in query:
+                    self.assertIn("400 km",msg)
+                self.assertIn("No AI request",msg)
+                execute.assert_not_called()
+        accepted = send(base)
+        self.assertEqual(accepted["result"]["interpretationRoute"],"local_preset")
+        self.assertEqual(execute.await_args.args[0].kg(),900)
+        execute.assert_awaited_once()
+        model.assert_not_called()
+
+    def test_unsupported_prepared_input_stops_before_http(self):
+        import asyncio
+        from orbitlab_backend.orchestrator.errors import PipelineError
+        self.login()
+        self.session.control("hosted")
+        interpreter = self.session.consume(self.session.issue(PROMPT), PROMPT)
+        with patch("orbitlab_backend.clients.account_interpreter.httpx.AsyncClient") as remote:
+            with self.assertRaises(PipelineError) as error:
+                asyncio.run(interpreter.interpret_prompt("Earth to Neptune flyby, 4192 km parking orbit"))
+            self.assertEqual(error.exception.code, "unsupported_setup")
+            remote.assert_not_called()
+
     def test_desktop_route_and_replay(self):
         from orbitlab_backend.api.app import app
         from orbitlab_core.mission_v3 import orbit_request
@@ -214,6 +267,8 @@ class Gateway(unittest.TestCase):
         folder = self.enterContext(tempfile.TemporaryDirectory())
         self.path = Path(folder)/"quota.sqlite"
         self.budget = Budget(self.path, 2, 3)
+        from orbitlab_backend.frontstep.extractor import FrontStepExtractor
+        self.prepared = FrontStepExtractor().process_sync(PROMPT).prompt
         self.subject = "user_one"
         self.token = dict(client_id=CLIENT_ID, scopes=["email","openid"], aud=[URL],
                           revoked=False, expired=False, expiration=time.time()+600)
@@ -233,7 +288,7 @@ class Gateway(unittest.TestCase):
         return httpx.Response(200, json={"sub":self.subject, **self.user})
 
     def submit(self, **extra):
-        return self.client.post("/interpret", json={"prompt":PROMPT, **extra},
+        return self.client.post("/interpret", json={"prompt":self.prepared, **extra},
                                 headers={"Authorization":"Bearer synthetic"})
 
     def test_reject_before_inference(self):
@@ -250,6 +305,19 @@ class Gateway(unittest.TestCase):
         self.assertEqual(self.submit().status_code,503)
         self.model.assert_not_called()
         self.assertFalse(self.path.exists())
+
+    def test_gateway_rejects_transfer_and_invalid_orbit_before_reserving(self):
+        for text in ("Earth to Neptune flyby, preset", self.prepared + " Now capture Neptune.",
+                     self.prepared.replace("seconds using", "fortnights using"),
+                     self.prepared.replace("RungeKutta89", "UnsupportedIntegrator"),
+                     self.prepared.replace("eccentricity 0,", "eccentricity 2,")):
+            self.assertNotEqual(text,self.prepared)
+            self.assertEqual(self.submit(prompt=text).status_code,422)
+        self.model.assert_not_called()
+        self.assertEqual(self.balance().json()["remaining"],2)
+        self.assertEqual(self.submit().status_code,200)
+        self.assertEqual(self.balance().json()["remaining"],1)
+        self.model.assert_called_once()
 
     def test_quota_and_failed_call(self):
         self.model.side_effect = RuntimeError("sensitive details")

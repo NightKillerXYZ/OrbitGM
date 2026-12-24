@@ -28,7 +28,7 @@
         <button type="button">Cancel sign-in</button>
       </div>
       <div class="accessMember" hidden>
-        <p class="accountAllowance" aria-live="polite" hidden></p>
+        <section class="accountAllowance" aria-live="polite" hidden></section>
         <label class="nu-toggle-row" hidden>Use hosted AI for new chat experiments<input type="checkbox" class="nu-switch" role="switch" aria-describedby="hostingInfo" disabled></label>
         <div class="accessLocal" hidden>Local experiments only</div>
         <p class="accessLimit" id="hostingInfo"></p>
@@ -46,33 +46,59 @@
       requestId++;
       clearTimeout(refreshTimer);
       balance.hidden = true;
-      balance.textContent = '';
+      balance.replaceChildren();
+    }
+    function drawBalance(title, note, info) {
+      balance.hidden = false;
+      const heading = document.createElement('div');
+      heading.className = 'allowanceTitle';
+      const label = document.createElement('span');
+      label.textContent = 'Weekly AI requests';
+      const value = document.createElement('b');
+      value.textContent = title;
+      heading.append(label, value);
+      balance.replaceChildren(heading);
+      if (info && !info.unlimited && info.limit > 0) {
+        const meter = document.createElement('progress');
+        meter.setAttribute('aria-label','Hosted AI requests remaining this week');
+        meter.max = info.limit;
+        meter.value = info.remaining;
+        meter.setAttribute('aria-valuetext', info.remaining + ' of ' + info.limit + ' remaining');
+        balance.append(meter);
+      }
+      const hint = document.createElement('div');
+      hint.className = 'allowanceNote';
+      hint.textContent = note;
+      if (info?.dailyBlocked) hint.textContent += ' Daily limit reached. Local runs remain available.';
+      balance.append(hint);
     }
     async function refreshBalance() {
       clearTimeout(refreshTimer);
       const id = ++requestId;
-      balance.hidden = false;
-      if (!balance.textContent) balance.textContent = 'Checking weekly allowance…';
+      if (balance.hidden) drawBalance('Checking…','Contacting the quota service.');
       let info;
       try { info = await api.account_allowance(); } catch (_) {}
       if (id !== requestId || !dialog.open) return;
       let refresh = 60000;
       if (info?.unlimited) {
-        balance.textContent = 'Unlimited · Workspace spending limits still apply.';
+        drawBalance('∞ Unlimited', 'Workspace spending limits still apply.', info);
       } else if (info) {
         const reset = new Date(info.resetAt * 1000);
         const when = reset.toLocaleString(undefined, {
           day:'numeric', month:'short', year:'numeric', hour:'numeric', minute:'2-digit', timeZoneName:'short'
         });
-        balance.textContent = info.remaining + ' of ' + info.limit + ' hosted AI requests left this week. Resets ' + when + '.';
+        drawBalance(info.remaining + '/' + info.limit + ' left', 'Resets ' + when + '.', info);
         const untilReset = reset.getTime() - Date.now();
         if (untilReset > 0) refresh = Math.min(refresh, untilReset + 1000);
       } else {
-        balance.textContent = 'Weekly allowance unavailable. Reopen Account to check again.';
+        drawBalance('Unavailable', 'Couldn’t confirm your balance. Check the connection or try again later.');
       }
-      if (info?.dailyBlocked) balance.textContent += ' Daily limit reached. Local experiments are still available.';
       refreshTimer = setTimeout(refreshBalance, refresh);
     }
+    // Never predict a charge from a click. A failed call may also consume quota.
+    account.refreshAllowance = () => {
+      if (dialog.open && !balance.hidden && !toggle.closest('label').hidden) refreshBalance();
+    };
     function render(state) {
       clearTimeout(timer);
       pending = !!state.code;
@@ -93,15 +119,18 @@
       element('strong').textContent = state.code;
       element('[role=status]').textContent = state.message || (state.signedIn ? 'Signed in · Email verified' : '');
       const available = state.signedIn && state.available;
-      if (!available || !dialog.open) clearBalance();
-      else if (balance.hidden) refreshBalance();
+      if (!state.signedIn || !dialog.open) clearBalance();
+      else if (!available) {
+        clearBalance();
+        drawBalance('Not connected', 'Email verified. Connect to the hosted service to see your allowance.');
+      } else if (balance.hidden || toggle.closest('label').hidden) refreshBalance();
       toggle.closest('label').hidden = !available;
       element('.accessLocal').hidden = available;
       toggle.disabled = !available;
       toggle.checked = state.hosted;
       element('.accessLimit').textContent = state.available ?
-        'Hosted AI sends the prepared orbit request to the server. Each hosted interpretation uses one request, including a failed attempt. Guided transfers, sweeps and follow-ups stay local.' :
-        'This session has no hosted AI connection. You can run GMAT experiments locally without using AI credits.';
+        'Hosted AI interprets supported orbit requests. Each attempt counts, even if the model fails. Reviewed flybys run locally and use no requests.' :
+        'GMAT experiments, reviewed flyby presets and saved answers remain free.';
       if (pending || state.signedIn) timer = setTimeout(() => action(pending ? 'poll' : 'state'), pending ? 1000 : 15000);
     }
     function action(name) {
