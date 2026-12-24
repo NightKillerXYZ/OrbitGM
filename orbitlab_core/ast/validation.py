@@ -667,15 +667,35 @@ class AstrodynamicValidator:
         }
 
         # 2. Check periapsis altitude
-        if props.periapsis_altitude_km < min_allowed_alt:
+        if props.periapsis_altitude_km <= 0:
             errors.append(
-                f"Trajectory violates safe periapsis threshold: "
-                f"periapsis altitude is {props.periapsis_altitude_km:.2f} km "
-                f"(radius: {props.periapsis_radius_km:.2f} km), "
-                f"which is below the minimum safe altitude of "
-                f"{min_allowed_alt:.1f} km for central body "
-                f"'{experiment.centralBody}'."
+                f"Orbit intersects the reference body: periapsis is "
+                f"{props.periapsis_altitude_km:.2f} km above the reference surface. "
+                "Use the separate educational boundary-coast workflow."
             )
+        elif props.periapsis_altitude_km < min_allowed_alt:
+            if props.is_bound and not experiment.maneuvers:
+                # This is a non-flight educational coast. Do not silently move
+                # the student's orbit or claim that atmosphere/survival is valid.
+                warnings.append(
+                    f"Experimental low-altitude coast: periapsis "
+                    f"{props.periapsis_altitude_km:.2f} km is below the normal "
+                    f"{min_allowed_alt:.1f} km modelling threshold for "
+                    f"{experiment.centralBody}. GMAT results describe only the "
+                    "selected force model, not realistic orbital survival, "
+                    "heating, entry or impact."
+                )
+                if not experiment.forceModel.atmosphericDrag.enabled:
+                    warnings.append(
+                        "Atmospheric drag is disabled in this low-altitude experiment; "
+                        "the plotted orbit and eclipse intervals are idealised."
+                    )
+            else:
+                errors.append(
+                    f"Trajectory violates safe periapsis threshold: "
+                    f"periapsis altitude is {props.periapsis_altitude_km:.2f} km "
+                    f"below {min_allowed_alt:.1f} km for {experiment.centralBody}."
+                )
 
         # 3. Check sphere-of-influence containment (excluding the Sun, the
         # heliocentric reference body, which has no enclosing parent).
