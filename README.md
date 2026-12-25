@@ -31,6 +31,10 @@ The local deterministic preview uses real GMAT simulations. No hosted-model key 
 
 Earth-origin flybys use reviewed departure dates and a 400 km parking orbit; arbitrary custom transfers, orbital capture and landing are not supported in the Beta chat workflow. Above-surface low-altitude coasts may be explored with warnings about physical limitations. Learn, Physics and Understanding are planned features. Review simulation assumptions and generated scripts before relying on results.
 
+## Licence
+
+The original OrbitLab desktop source code in this repository is licensed under the [Apache License, Version 2.0](LICENSE). Separately licensed third-party components and assets retain their respective licences and notices; this licence does not grant rights to third-party materials beyond those permitted by their original licences. Private model weights, adapters, datasets, credentials, and hosted service configuration are not included or licensed by this repository.
+
 ## Third-party assets and release information
 
 Planet textures are optional local assets. See the texture credits and use fallback rendering where asset rights are not established. GMAT binaries are not included in this repository; consult the original GMAT distribution and its notices. The vendored Three.js licence is included.
