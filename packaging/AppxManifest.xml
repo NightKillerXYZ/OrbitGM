@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10" xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10" xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities" IgnorableNamespaces="uap rescap">
+  <Identity Name="OrbitLab.PackagingTest" Publisher="CN=OrbitLab Packaging Test" Version="2.3.1.0" ProcessorArchitecture="x64" />
+  <Properties><DisplayName>OrbitLab Packaging Test</DisplayName><PublisherDisplayName>OrbitLab Packaging Test</PublisherDisplayName><Description>Local educational orbital mechanics desktop preview</Description><Logo>PackageAssets\Logo50.png</Logo></Properties>
+  <Dependencies><TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.19041.0" MaxVersionTested="10.0.26100.0" /></Dependencies>
+  <Resources><Resource Language="en-us" /></Resources>
+  <Applications><Application Id="OrbitLab" Executable="OrbitLab.exe" EntryPoint="Windows.FullTrustApplication"><uap:VisualElements DisplayName="OrbitLab Packaging Test" Description="OrbitLab local demo" BackgroundColor="#0D1827" Square150x150Logo="PackageAssets\Logo150.png" Square44x44Logo="PackageAssets\Logo44.png" /></Application></Applications>
+  <Capabilities><rescap:Capability Name="runFullTrust" /></Capabilities>
+</Package>

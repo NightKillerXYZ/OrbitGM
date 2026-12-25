@@ -1,0 +1,35 @@
+name: Windows unsigned MSIX build
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13.5'
+          architecture: x64
+      - name: Obtain reviewed GMAT release
+        shell: pwsh
+        run: |
+          $archive = Join-Path $env:RUNNER_TEMP 'gmat-win-R2026a.zip'
+          curl.exe --fail --location --retry 3 --output $archive 'https://downloads.sourceforge.net/project/gmat/GMAT/GMAT-R2026a/gmat-win-R2026a.zip'
+          if ($LASTEXITCODE -ne 0) { throw 'Downloading official GMAT release failed' }
+          "GMAT_ZIP=$archive" >> $env:GITHUB_ENV
+      - name: Build and verify unsigned package
+        shell: pwsh
+        run: |
+          .\packaging\Build-WindowsMsix.ps1 -PythonHome $env:pythonLocation -GmatZip $env:GMAT_ZIP
+      - uses: actions/upload-artifact@v4
+        with:
+          name: orbitlab-windows-unsigned
+          path: |
+            dist/signpath-ci-build/OrbitLab-2.3.1-UNSIGNED.msix
+            dist/signpath-ci-build/SHA256SUMS.txt
+          if-no-files-found: error
