@@ -49,7 +49,17 @@ if (!$UsePreparedRuntime) {
     Remove-Item -LiteralPath $resolved -Recurse -Force
   }
   New-Item -ItemType Directory -Path $site -Force | Out-Null
-  & $python -m pip install --disable-pip-version-check --only-binary=:all: --no-deps --target $site -r (Join-Path $PSScriptRoot 'requirements-windows.lock.txt')
+  # proxy_tools==0.1.0 is distributed only as a source archive. Verify
+  # the official PyPI archive and build its wheel before the wheel-only install.
+  $wheelhouse = Join-Path $out 'wheelhouse'
+  New-Item -ItemType Directory -Path $wheelhouse -Force | Out-Null
+  $proxyArchive = Join-Path $out 'proxy_tools-0.1.0.tar.gz'
+  $proxyUrl = 'https://files.pythonhosted.org/packages/f2/cf/77d3e19b7fabd03895caca7857ef51e4c409e0ca6b37ee6e9f7daa50b642/proxy_tools-0.1.0.tar.gz'
+  Invoke-WebRequest -Uri $proxyUrl -OutFile $proxyArchive
+  if ((Get-FileHash -LiteralPath $proxyArchive -Algorithm SHA256).Hash -ne 'CCB3751F529C047E2D8A58440D86B205303CF0FE8146F784D1CBCD94F0A28010') { throw 'proxy_tools source archive SHA256 mismatch' }
+  & $python -m pip wheel --disable-pip-version-check --no-deps --wheel-dir $wheelhouse $proxyArchive
+  if ($LASTEXITCODE -ne 0) { throw 'Pinned proxy_tools wheel build failed' }
+  & $python -m pip install --disable-pip-version-check --only-binary=:all: --no-deps --find-links $wheelhouse --target $site -r (Join-Path $PSScriptRoot 'requirements-windows.lock.txt')
   if ($LASTEXITCODE -ne 0) { throw 'Dependency installation failed' }
 }
 $gmat = Join-Path $stage 'tools\gmat'
