@@ -31,6 +31,11 @@ The local deterministic preview uses real GMAT simulations. No hosted-model key 
 
 Earth-origin flybys use reviewed departure dates and a 400 km parking orbit; arbitrary custom transfers, orbital capture and landing are not supported in the Beta chat workflow. Above-surface low-altitude coasts may be explored with warnings about physical limitations. Learn, Physics and Understanding are planned features. Review simulation assumptions and generated scripts before relying on results.
 
+## Privacy and code signing policy
+
+- [Privacy policy](https://orbitgm.onrender.com/privacy.html): local history, optional hosted interpretation and sign-in.
+- [Code signing policy](https://orbitgm.onrender.com/code-signing.html): the currently published ZIP is unsigned; the SignPath Foundation application and signing are pending. Do not disable Windows security to install the beta.
+
 ## Licence
 
 The original OrbitLab desktop source code in this repository is licensed under the [Apache License, Version 2.0](LICENSE). Separately licensed third-party components and assets retain their respective licences and notices; this licence does not grant rights to third-party materials beyond those permitted by their original licences. Private model weights, adapters, datasets, credentials, and hosted service configuration are not included or licensed by this repository.
